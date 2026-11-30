@@ -690,7 +690,7 @@ test('migrations 008-012 and paid routes keep operation accounting fail-closed',
   }
 });
 
-test('migration 016 raises only the audio quota: 480 per person, 960 per actor', () => {
+test('migration 016 raises the audio quota (480/960) and the per-person total (736/1472), never lowering', () => {
   const sql = fs
     .readFileSync(path.resolve(__dirname, '..', 'supabase', 'migrations', '016_audio_quota_103.sql'), 'utf8')
     .replace(/\r\n/g, '\n');
@@ -704,9 +704,10 @@ test('migration 016 raises only the audio quota: 480 per person, 960 per actor',
   assert.deepStrictEqual(
     statements,
     [
-      "update public.celeste_generation_operation_policy set user_daily_units = 480, actor_daily_units = 960, updated_at = now() where operation = 'audio'",
+      "update public.celeste_generation_operation_policy set user_daily_units = greatest(user_daily_units, 480), actor_daily_units = greatest(actor_daily_units, 960), updated_at = now() where operation = 'audio'",
+      'update public.celeste_generation_policy set per_user_daily_units = greatest(per_user_daily_units, 736), actor_daily_units = greatest(actor_daily_units, 1472), updated_at = now() where singleton = true',
     ],
-    'a 016 so muda a linha audio (480/960); nenhuma outra operacao nem tabela'
+    'a 016 so sobe a linha audio (480/960) e o total por pessoa (736/1472), sempre com greatest; nenhuma outra operacao nem tabela'
   );
 });
 
