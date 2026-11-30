@@ -112,9 +112,8 @@ assert.deepStrictEqual(
 if (onlyLogic) {
   process.stdout.write('jornada semanal (logica): ok\n');
 } else {
-  // ---------- Conteúdo (biblioteca real e falas do guia) ----------
+  // ---------- Conteúdo (biblioteca real) ----------
   // Junta todos os problemas antes de cair: um erro não esconde os outros.
-  const { SESSION_GUIDE_CLIPS, SESSION_GUIDE, SESSION_GUIDE_MAX_CHARS } = load('constants/sessionGuide.js');
   const ionicons = JSON.parse(
     fs.readFileSync(
       path.join(root, 'node_modules', '@expo', 'vector-icons', 'build', 'vendor', 'react-native-vector-icons', 'glyphmaps', 'Ionicons.json'),
@@ -166,29 +165,11 @@ if (onlyLogic) {
     });
   });
 
-  const CLIPS = ['breath', 'desire', 'scene', 'affirm', 'bridge', 'close'];
-  if (JSON.stringify(SESSION_GUIDE_CLIPS) !== JSON.stringify(CLIPS)) problems.push(`guia: SESSION_GUIDE_CLIPS precisa ser ${CLIPS.join(', ')}`);
-  if (SESSION_GUIDE_MAX_CHARS !== 450) problems.push(`guia: SESSION_GUIDE_MAX_CHARS precisa ser 450 (é ${SESSION_GUIDE_MAX_CHARS})`);
-  for (const lang of LANGS) {
-    let total = 0;
-    for (const clip of CLIPS) {
-      const value = SESSION_GUIDE && SESSION_GUIDE[clip] && SESSION_GUIDE[clip][lang];
-      if (!filled(value)) {
-        problems.push(`guia ${clip} ${lang}: vazio`);
-        continue;
-      }
-      total += value.length;
-      if (value.length > 160) problems.push(`guia ${clip} ${lang}: ${value.length} > 160 caracteres`);
-      checkWords(`guia ${clip} ${lang}`, value);
-    }
-    if (total > 450) problems.push(`guia ${lang}: soma ${total} > 450 caracteres`);
-  }
-
   if (problems.length) {
     console.error(`jornada semanal: ${problems.length} problema(s) no conteúdo`);
     for (const problem of problems) console.error(`- ${problem}`);
     process.exitCode = 1;
   } else {
-    process.stdout.write(`jornada semanal: ok (${WEEKLY_JOURNEYS.length} temas, guia em pt e en)\n`);
+    process.stdout.write(`jornada semanal: ok (${WEEKLY_JOURNEYS.length} temas em pt e en)\n`);
   }
 }

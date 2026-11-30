@@ -103,8 +103,8 @@ const WAKE_COPY = {
     en: ['Your wake-up is ready', 'Tap, light the three stars and listen to your sequence.'],
   },
   [WAKE_SESSION_URL]: {
-    pt: ['Sua sessão de 7 minutos', 'Toque, acenda as três estrelas e só ouça.'],
-    en: ['Your 7-minute session', 'Tap, light the three stars and just listen.'],
+    pt: ['Sua sessão de 7 minutos', 'Toque, ponha o fone e só ouça.'],
+    en: ['Your 7-minute session', 'Tap, put your headphones on and just listen.'],
   },
 };
 

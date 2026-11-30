@@ -21,7 +21,9 @@ import * as Haptics from 'expo-haptics';
 import { Screen, Header, Card, EmptyState, Button } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 import { useApp } from '../context/AppContext';
+import { useNarration } from '../context/NarrationContext';
 import { CATEGORIES, categoryMeta } from '../constants/content';
+import { sessionTrackFor } from '../constants/sessionMusic';
 import { APP_NAME } from '../constants/brand';
 import {
   CLOUD_CONSENT_VERSION,
@@ -40,6 +42,7 @@ import { selectDailyRitual } from '../utils/dailyRitual';
 import { currentPracticeSlot, practiceSlotsInDayOrder } from '../utils/practicePlan';
 import { wakeSequenceItemsForState } from '../utils/wakeSequence';
 import { hasGuidedSession } from '../utils/guidedSession';
+import { rollover, sessionCardState } from '../utils/dailySession';
 import { anchorManifestationForState } from '../utils/personalJourney';
 import { journeyForDay } from '../utils/weeklyJourney';
 
@@ -133,11 +136,13 @@ const S = {
     en: 'Return to the scene created from your answers',
     pt: 'Volte à cena criada a partir das suas respostas',
   },
-  session: { en: 'Your session', pt: 'Sua sessão' },
+  session: { en: 'Session {n}', pt: 'Sessão {n}' },
   sessionFull: { en: 'Your 7-minute session', pt: 'Sua sessão de 7 minutos' },
   sessionMinutes: { en: '7 min', pt: '7 min' },
   sessionDay: { en: '{theme} · day {n} of 7', pt: '{theme} · dia {n} de 7' },
-  sessionDone: { en: 'Done today', pt: 'Feita hoje' },
+  sessionDone: { en: 'Done today · back tomorrow', pt: 'Feita hoje · volta amanhã' },
+  sessionAnswer: { en: 'Answer', pt: 'Responder' },
+  sessionStreak: { en: '{n} in a row', pt: '{n} em sequência' },
   sessionInfo: { en: 'About the session', pt: 'Sobre a sessão' },
   sessionInfoWhat: {
     en: 'A guided practice with your Anchor Scene.',
@@ -146,8 +151,8 @@ const S = {
   sessionInfoHeadset: { en: 'Use headphones, somewhere calm.', pt: 'Use fone, num lugar calmo.' },
   sessionInfoTime: { en: 'It takes 7 minutes.', pt: 'Dura 7 minutos.' },
   sessionInfoInside: {
-    en: "Breathing, your desire, your scene, 3 affirmations and today's step.",
-    pt: 'Respiração, seu desejo, sua cena, 3 afirmações e o passo de hoje.',
+    en: "Breathing, your scene, 3 new affirmations and today's step. At the end, say how it went.",
+    pt: 'Respiração, sua cena, 3 afirmações novas e o passo de hoje. No fim, conte como foi.',
   },
   sessionInfoClose: { en: 'Close', pt: 'Fechar' },
   minuteTitle: { en: 'Your Celeste minute', pt: 'Seu minuto Celeste' },
@@ -164,6 +169,127 @@ const S = {
 // Dispensar o convite é preferência de interface, não dado de conta: guardamos
 // em chave própria para a escolha sobreviver ao reload sem inchar o contexto.
 const INVITE_KEY = '@celeste_home_invite_dismissed_v1';
+
+// Cartão da sessão diária: foto da cena, fone, "7 min", número da sessão e a sequência. Três estados
+// (utils/dailySession.js): ouvir, responder (ouviu e ainda não respondeu) e feita hoje.
+function SessionCard({ scene, dailySession, dayLabel, streak, onInfo }) {
+  const th = useTheme();
+  const navigation = useNavigation();
+  const narration = useNarration();
+  const { t } = useT();
+  const today = todayISO();
+  // A sessão seguinte já disponível entra aqui mesmo (o app a troca ao abrir e ao voltar ao primeiro plano).
+  const session = rollover(dailySession, today);
+  const number = session ? session.number : 1;
+  const card = sessionCardState(session, today); // listen | answer | tomorrow
+  const stateLabel = card === 'answer' ? t(S.sessionAnswer) : card === 'tomorrow' ? t(S.sessionDone) : '';
+  return (
+    <Card
+      testID="open-session"
+      onPress={() => {
+        // Um toque só: a trilha e a voz são destravadas AQUI, dentro do toque e antes de trocar de tela (qualquer
+        // espera e o Safari do iPhone descarta o som). "Responder" abre direto o check-in: nada toca.
+        if (card !== 'answer') {
+          if (narration.activePlaybackId) narration.stop();
+          narration.prime();
+          narration.startSessionBed({ trackId: sessionTrackFor(number) });
+        }
+        navigation.navigate('Session');
+      }}
+      accessibilityRole="button"
+      // Leitor de tela: o ⓘ fica dentro do cartão (botão dentro de botão), então a explicação é uma ação dele.
+      accessibilityActions={[{ name: 'info', label: t(S.sessionInfo) }]}
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === 'info') onInfo();
+      }}
+      accessibilityLabel={[
+        t(S.session, { n: number }),
+        t(S.sessionMinutes),
+        t(S.sessionStreak, { n: streak }),
+        dayLabel,
+        stateLabel,
+      ]
+        .filter(Boolean)
+        .join('. ')}
+      style={[
+        styles.sessionCard,
+        {
+          backgroundColor: th.surface,
+          borderColor: alpha('#FFFFFF', 0.28),
+          borderRadius: th.radius.card,
+        },
+      ]}
+    >
+      {/* A foto da cena dela, parada: quem anima é o cartão da Cena-Âncora, logo abaixo. */}
+      <GradientCover
+        visualKey={scene.visual?.cacheKey}
+        sceneCategory={scene.category}
+        accent={typeof scene.accent === 'number' ? scene.accent : 0}
+        radius={th.radius.card}
+        decorative
+        style={StyleSheet.absoluteFill}
+      />
+      <View style={styles.sessionRow}>
+        <View
+          style={[styles.anchorSceneIcon, { backgroundColor: alpha('#FFFFFF', 0.22), borderRadius: th.radius.md }]}
+        >
+          <Ionicons name="headset" size={24} color="#FFFFFF" />
+        </View>
+        <View style={styles.anchorSceneCopy}>
+          <Text testID="session-number" style={[th.typography.subhead, styles.anchorSceneTitle, styles.onScene]}>
+            {t(S.session, { n: number })}
+          </Text>
+          {dayLabel ? (
+            <Text
+              testID="session-day"
+              numberOfLines={2}
+              style={[th.typography.bodySm, styles.anchorSceneName, styles.onSceneSoft]}
+            >
+              {dayLabel}
+            </Text>
+          ) : null}
+        </View>
+        <Pressable
+          testID="session-info"
+          accessibilityRole="button"
+          accessibilityLabel={t(S.sessionInfo)}
+          onPress={onInfo}
+          hitSlop={4}
+          style={({ pressed }) => [styles.sessionInfoButton, pressed && styles.actionPressed]}
+        >
+          <Ionicons name="information-circle-outline" size={24} color="#FFFFFF" />
+        </Pressable>
+      </View>
+      {/* Tela estreita: o estado desce para a linha de baixo em vez de espremer as pílulas. */}
+      <View style={[styles.sessionRow, styles.sessionFacts]}>
+        <View style={[styles.sessionPill, { backgroundColor: alpha('#000000', 0.28) }]}>
+          <Ionicons name="time-outline" size={16} color="#FFFFFF" />
+          <Text style={styles.sessionPillText}>{t(S.sessionMinutes)}</Text>
+        </View>
+        <View style={[styles.sessionPill, { backgroundColor: alpha('#000000', 0.28) }]}>
+          <Ionicons name="flame" size={16} color="#FFFFFF" />
+          <Text testID="session-streak" style={styles.sessionPillText}>
+            {streak}
+          </Text>
+        </View>
+        {card === 'listen' ? (
+          <View style={styles.sessionPlay}>
+            <Ionicons name="play" size={18} color={th.accent} />
+          </View>
+        ) : (
+          <View testID={`session-state-${card}`} style={[styles.sessionPill, styles.sessionDonePill]}>
+            <Ionicons
+              name={card === 'answer' ? 'mic' : 'checkmark-circle'}
+              size={17}
+              color={card === 'answer' ? th.accent : '#1F8A5B'}
+            />
+            <Text style={[styles.sessionPillText, styles.sessionDoneText]}>{stateLabel}</Text>
+          </View>
+        )}
+      </View>
+    </Card>
+  );
+}
 
 export default function HomeScreen() {
   const th = useTheme();
@@ -402,7 +528,6 @@ export default function HomeScreen() {
   const sessionDayLabel = sessionJourney
     ? t(S.sessionDay, { theme: t(sessionJourney.theme.title), n: sessionJourney.dayIndex + 1 })
     : '';
-  const sessionDoneToday = state.guidedSession?.lastDoneOn === todayISO();
   // Lista: pendentes de hoje primeiro, ativas já praticadas no meio,
   // concluídas por último (sort estável preserva a ordem de criação).
   const rankOf = (m) => (isComplete(m) ? 2 : m.sessions.includes(todayISO()) ? 1 : 0);
@@ -584,92 +709,13 @@ export default function HomeScreen() {
         </View>
 
         {sessionScene ? (
-          <Card
-            testID="open-session"
-            onPress={() => navigation.navigate('WakeSequence', { mode: 'session' })}
-            accessibilityRole="button"
-            // Leitor de tela: o ⓘ fica dentro do cartão (botão dentro de botão), então a explicação é uma ação dele.
-            accessibilityActions={[{ name: 'info', label: t(S.sessionInfo) }]}
-            onAccessibilityAction={(event) => {
-              if (event.nativeEvent.actionName === 'info') setSessionInfoOpen(true);
-            }}
-            accessibilityLabel={[t(S.sessionFull), sessionDayLabel, sessionDoneToday ? t(S.sessionDone) : '']
-              .filter(Boolean)
-              .join('. ')}
-            style={[
-              styles.sessionCard,
-              {
-                backgroundColor: th.surface,
-                borderColor: alpha('#FFFFFF', 0.28),
-                borderRadius: th.radius.card,
-              },
-            ]}
-          >
-            {/* A foto da cena dela, parada: quem anima é o cartão da Cena-Âncora, logo abaixo. */}
-            <GradientCover
-              visualKey={sessionScene.visual?.cacheKey}
-              sceneCategory={sessionScene.category}
-              accent={typeof sessionScene.accent === 'number' ? sessionScene.accent : 0}
-              radius={th.radius.card}
-              decorative
-              style={StyleSheet.absoluteFill}
-            />
-            <View style={styles.sessionRow}>
-              <View
-                style={[
-                  styles.anchorSceneIcon,
-                  { backgroundColor: alpha('#FFFFFF', 0.22), borderRadius: th.radius.md },
-                ]}
-              >
-                <Ionicons name="headset" size={24} color="#FFFFFF" />
-              </View>
-              <View style={styles.anchorSceneCopy}>
-                <Text style={[th.typography.subhead, styles.anchorSceneTitle, styles.onScene]}>
-                  {t(S.session)}
-                </Text>
-                {sessionDayLabel ? (
-                  <Text
-                    testID="session-day"
-                    numberOfLines={2}
-                    style={[th.typography.bodySm, styles.anchorSceneName, styles.onSceneSoft]}
-                  >
-                    {sessionDayLabel}
-                  </Text>
-                ) : null}
-              </View>
-              <Pressable
-                testID="session-info"
-                accessibilityRole="button"
-                accessibilityLabel={t(S.sessionInfo)}
-                onPress={() => setSessionInfoOpen(true)}
-                hitSlop={4}
-                style={({ pressed }) => [styles.sessionInfoButton, pressed && styles.actionPressed]}
-              >
-                <Ionicons name="information-circle-outline" size={24} color="#FFFFFF" />
-              </Pressable>
-            </View>
-            {/* Tela estreita: o estado ("Feita hoje") desce para a linha de baixo em vez de espremer as pílulas. */}
-            <View style={[styles.sessionRow, styles.sessionFacts]}>
-              <View style={[styles.sessionPill, { backgroundColor: alpha('#000000', 0.28) }]}>
-                <Ionicons name="time-outline" size={16} color="#FFFFFF" />
-                <Text style={styles.sessionPillText}>{t(S.sessionMinutes)}</Text>
-              </View>
-              <View style={[styles.sessionPill, { backgroundColor: alpha('#000000', 0.28) }]}>
-                <Ionicons name="flame" size={16} color="#FFFFFF" />
-                <Text style={styles.sessionPillText}>{derived.streak}</Text>
-              </View>
-              {sessionDoneToday ? (
-                <View style={[styles.sessionPill, styles.sessionDonePill]}>
-                  <Ionicons name="checkmark-circle" size={17} color="#1F8A5B" />
-                  <Text style={[styles.sessionPillText, styles.sessionDoneText]}>{t(S.sessionDone)}</Text>
-                </View>
-              ) : (
-                <View style={styles.sessionPlay}>
-                  <Ionicons name="play" size={18} color={th.accent} />
-                </View>
-              )}
-            </View>
-          </Card>
+          <SessionCard
+            scene={sessionScene}
+            dailySession={state.dailySession}
+            dayLabel={sessionDayLabel}
+            streak={derived.streak}
+            onInfo={() => setSessionInfoOpen(true)}
+          />
         ) : null}
 
         {anchorScene ? (

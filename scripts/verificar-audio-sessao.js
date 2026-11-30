@@ -6,9 +6,10 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { sha256, expectedClips, secondsOf, AUDIO_DIR, PENDING_DIR, MANIFEST, MAP_FILE, FORMAT } = require('./gerar-audio-sessao');
 
-// --sem-biblioteca: so o desenvolvimento antes da Tarefa 4 (744 clipes); a release roda sem a opcao (960 = 744 + 216 b_*)
+// --sem-biblioteca: so as frases da jornada (672 clipes j_*); a release roda sem a opcao (888 = 672 j_* + 216 b_*).
+// As 72 falas do guia antigo sairam com a sessao diaria 1.0.3.
 const SEM_BIBLIOTECA = process.argv.includes('--sem-biblioteca');
-const EXPECTED_CLIPS = SEM_BIBLIOTECA ? 744 : 960;
+const EXPECTED_CLIPS = SEM_BIBLIOTECA ? 672 : 888;
 const MAX_BYTES = 70_000_000;
 const MAX_LIBRARY_DRY_CHARS = 73_800;
 const TRACKS = ['aurora.mp3', 'mare.mp3'];

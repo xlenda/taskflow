@@ -464,12 +464,121 @@ assert.deepStrictEqual(one({ type: 'bed_time', seconds: 60 }), [{ type: 'done' }
 assert.deepStrictEqual(one({ type: 'bed_time', seconds: 90 }), [], 'done uma vez só');
 assert.deepStrictEqual(stepper([])({ type: 'start' }), [{ type: 'done' }], 'sem itens: done na hora');
 
+// ---------- Tela da sessão e cartão da Home (Tarefa 7) ----------
+const screenSource = read('screens/SessionScreen.js');
+// Nada na tela anda por relógio próprio nem pede toque no meio; ela não pausa ao sair do primeiro plano.
+for (const banned of ['setTimeout(', 'setInterval(', 'wake-next', 'wake-resume', 'wake-retry-voice', 'AppState.addEventListener', 'useIsFocused']) {
+  assert.ok(!screenSource.includes(banned), `tela da sessão: sem ${banned}`);
+}
+for (const needed of [
+  "type: 'voice_ended'",
+  "type: 'voice_failed'",
+  "type: 'bed_time'",
+  "type: 'bed_paused'",
+  "type: 'bed_resumed'",
+  'ensurePersonalCached(',
+  'stopSessionBed(',
+  'markSessionHeard(day, ',
+  '<SessionCheckin',
+  'answerSessionCheckin(',
+  'testID="session-start"',
+  'testID={`session-item-${index}`}',
+  'dataSet={{ itemIndex: String(index) }}',
+  'useState(todayISO)',
+]) {
+  assert.ok(screenSource.includes(needed), `tela da sessão: falta ${needed}`);
+}
+assert.ok(!/registerGuidedSession|Registrar meu dia|Mark my day/.test(screenSource), 'o cartão final é só o check-in');
+
+// Toque -> som: o cartão destrava os DOIS tocadores dentro do toque, antes de navegar, sem await antes.
+const pressOf = (source, testID, label) => {
+  const at = source.indexOf(`testID="${testID}"`);
+  assert.ok(at >= 0, `${label}: falta ${testID}`);
+  const press = source.slice(at, at + 900);
+  const [prime, bed, go] = ['.prime()', '.startSessionBed(', "('Session')"].map((needle) => press.indexOf(needle));
+  assert.ok(prime >= 0 && bed > prime && go > bed, `${label}: prime() e startSessionBed() antes de navegar`);
+  assert.ok(!/\bawait\b|\.then\(/.test(press.slice(0, go)), `${label}: nenhum await antes do som`);
+  // (b) outra narração tocando para antes da trilha
+  const stop = press.indexOf('narration.stop()');
+  assert.ok(stop >= 0 && stop < bed, `${label}: narration.stop() antes da trilha`);
+};
+const homeSource = read('screens/HomeScreen.js');
+pressOf(homeSource, 'open-session', 'cartão da Home');
+assert.ok(/sessionCardState\(/.test(homeSource), 'cartão da Home: os três estados vêm de sessionCardState');
+const wakeSource = read('screens/WakeSequenceScreen.js');
+assert.ok(!wakeSource.includes("mode === 'session'"), 'o despertar não tem mais o modo sessão');
+assert.ok(!/sessionItemsForState|registerGuidedSession|session-rest-ring/.test(wakeSource), 'o roteiro antigo saiu do despertar');
+pressOf(wakeSource, 'wake-open-session', 'fim do despertar');
+const appSource = read('App.js');
+assert.ok(/import SessionRun from '\.\/screens\/SessionScreen';/.test(appSource), 'App.js importa a tela nova');
+assert.ok(/Session: 'despertar\/ouvir\/session'/.test(appSource), 'o endereço despertar/ouvir/session abre a tela nova');
+assert.ok(/WakeSequence: 'despertar\/ouvir'[,\s]/.test(appSource), 'o despertar fica em despertar/ouvir, sem modo');
+assert.ok(/<Root\.Screen name="Session" component=\{SessionScreen\}/.test(appSource), 'rota Session registrada');
+assert.ok(!fs.existsSync(path.join(root, 'constants/sessionGuide.js')), 'o guia antigo foi apagado');
+// (c) a barra global de narração não aparece durante a sessão
+assert.ok(/startsWith\('session:'\)/.test(read('components/NarrationPlaybackControls.js')), 'barra global escondida na sessão');
+assert.ok(/playbackId: id/.test(screenSource) && /`session:\$\{/.test(screenSource), 'os áudios da sessão levam o prefixo session:');
+
+// answerSessionCheckin no estado de referência: ouviu 30/11, respondeu 02/12 -> entra 30/11, uma vez só.
+const { applySessionCheckin } = load('utils/guidedSession.js');
+const heardNov = stateWith(700, { dailySession: markHeard(createDailySession(TEXTS), '2026-11-30') });
+const answeredDec = applySessionCheckin(heardNov, { day: '2026-12-02', text: 'Respondi dois dias depois', via: 'voice', now: '2026-12-02T09:00:00.000Z' });
+assert.deepStrictEqual(answeredDec.manifestations[0].sessions, ['2026-11-20', '2026-11-30'], 'conta o dia em que ouviu, não o dia da resposta');
+assert.strictEqual(answeredDec.dailySession.answeredOn, '2026-12-02');
+assert.deepStrictEqual(answeredDec.dailySession.checkins, [{ day: '2026-12-02', number: 1, text: 'Respondi dois dias depois', via: 'voice' }]);
+const answeredTwice = applySessionCheckin(answeredDec, { day: '2026-12-02', text: 'Respondi de novo', via: 'text', now: '2026-12-02T09:00:01.000Z' });
+assert.strictEqual(answeredTwice, answeredDec, 'segunda resposta: nada muda');
+const neverHeard = stateWith(700, { dailySession: createDailySession(TEXTS) });
+assert.strictEqual(applySessionCheckin(neverHeard, { day: '2026-12-02', text: 'Sem ouvir', via: 'text', now: '2026-12-02T09:00:00.000Z' }), neverHeard, 'sem ouvir: nada muda');
+const contextSource = read('context/AppContext.js');
+for (const needed of [
+  'st.dailySession = normalizeDailySession(st.dailySession)',
+  'applySessionCheckin(',
+  'markHeard(rollover(',
+  'resolveDailySessionTexts(',
+  'attachNext(',
+  'markSessionHeard,',
+  'answerSessionCheckin,',
+  'setNextSessionTexts,',
+]) {
+  assert.ok(contextSource.includes(needed), `AppContext: falta ${needed}`);
+}
+assert.ok(!contextSource.includes('registerGuidedSession'), '"Registrar meu dia" saiu: o dia entra por ouvir + responder');
+
+// (a) Safari do iPhone: a trilha parou sozinha com a voz tocando -> a voz não pausa e o fim dela já chama o item
+// seguinte (música vira 0); a trilha voltando, as pausas voltam.
+{
+  let engine = createEngine(items);
+  const send = (event) => {
+    const out = sessionEngineStep(engine, event);
+    engine = out.engine;
+    return out.commands;
+  };
+  assert.deepStrictEqual(send({ type: 'start' }), [{ type: 'play', index: 0 }]);
+  send({ type: 'bed_time', seconds: 1 });
+  assert.deepStrictEqual(send({ type: 'bed_lost' }), [], 'trilha perdida: a voz não pausa');
+  assert.strictEqual(engine.paused, false, 'trilha perdida não é pausa');
+  for (let i = 1; i < items.length; i += 1) {
+    assert.deepStrictEqual(send({ type: 'voice_ended', index: i - 1 }), [{ type: 'play', index: i }], `trilha perdida: o fim da voz ${i - 1} toca o item ${i}`);
+  }
+  assert.deepStrictEqual(send({ type: 'voice_ended' }), [{ type: 'done' }], 'trilha perdida: a sessão chega ao fim só pelos fins de voz');
+  engine = createEngine(items);
+  send({ type: 'start' });
+  send({ type: 'bed_lost' });
+  send({ type: 'bed_time', seconds: 2 });
+  assert.deepStrictEqual(send({ type: 'voice_ended' }), [], 'a trilha voltou: a música entre os itens volta');
+  assert.strictEqual(engine.phase, 'rest');
+}
+assert.ok(/resumeSessionBed\(\)/.test(screenSource) && screenSource.includes("type: 'bed_lost'"), 'tela: tenta retomar a trilha e avisa o motor');
+assert.ok(!/Continuar|Continue/.test(screenSource.replace(/\/\/.*$/gm, '')), 'tela: nunca um botão "Continuar"');
+
 // ---------- Geração diária no app (Tarefa 10, spec 7): pedido, queda para o aparelho e no máximo 3 tentativas ----------
 const {
   MAX_DAILY_SESSION_ATTEMPTS,
   buildDailySessionRequest,
   mayRequestDailySession,
   requestDailySession,
+  resolveDailySessionTexts,
   settleDailySessionTexts,
 } = load('services/generateDailySession.js');
 const { CLOUD_CONSENT_VERSION } = load('constants/cloudConsent.js');
@@ -598,10 +707,38 @@ async function dailyGeneration() {
   const offline = settleDailySessionTexts({ consent: false, result: undefined, previous: null, input });
   assert.deepStrictEqual([offline.texts.source, offline.retry], ['local', false], 'sem consentimento: local, sem nova tentativa');
   assert.strictEqual(mayRequestDailySession({ consent: false, heard: false, texts: offline.texts }), false);
+
+  // 10b, a ligação do app: uma chamada por abertura; provedor falhando -> texto do aparelho e nova tentativa
+  // agendada; a 4ª tentativa não acontece; sem consentimento nada sai.
+  const appState = stateWith(700, { profile: PROFILE, onboardingDone: true });
+  let calls = 0;
+  const down = async (body) => {
+    calls += 1;
+    assert.strictEqual(body.task, 'daily_session');
+    assert.strictEqual(body.checkin.text, 'Hoje consegui descansar');
+    return { ok: false, error: 'daily_api_503' };
+  };
+  const ask = (previous, request, state = appState) =>
+    resolveDailySessionTexts({ state, number: 2, previous, checkinText: 'Hoje consegui descansar', usedAffirmations: used, day: DAY, request });
+  let stored = null;
+  for (let attempt = 1; attempt <= MAX_DAILY_SESSION_ATTEMPTS; attempt += 1) {
+    const out = await ask(stored, down);
+    assert.deepStrictEqual([out.asked, out.error, out.texts.source, out.texts.aiAttempts], [true, 'daily_api_503', 'local', attempt]);
+    assert.strictEqual(out.retry, attempt < MAX_DAILY_SESSION_ATTEMPTS, `tentativa ${attempt}: nova tentativa agendada só abaixo do teto`);
+    assert.deepStrictEqual(out.texts.used, used.slice(-6), 'as afirmações já usadas viajam com o texto');
+    stored = out.texts;
+  }
+  const fourth = await ask(stored, down);
+  assert.deepStrictEqual([calls, fourth.asked, fourth.texts], [3, false, stored], 'a 4ª tentativa não acontece');
+  const up = await ask(null, async () => ok);
+  assert.deepStrictEqual([up.asked, up.texts.source, up.texts.aiAttempts, up.retry], [true, 'ai', 1, false]);
+  calls = 0;
+  const noConsent = await ask(null, down, { ...appState, profile: { ...PROFILE, cloudPersonalization: false } });
+  assert.deepStrictEqual([calls, noConsent.asked, noConsent.texts.source, noConsent.retry], [0, false, 'local', false], 'sem consentimento: nenhum pedido');
 }
 
 dailyGeneration().then(
-  () => console.log('sessao diaria: ok (regra do dia, linha do tempo, motor, geracao diaria no app)'),
+  () => console.log('sessao diaria: ok (regra do dia, linha do tempo, motor, tela e cartao, geracao diaria no app)'),
   (error) => {
     console.error(error);
     process.exit(1);

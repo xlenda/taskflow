@@ -561,7 +561,7 @@ assert.ok(
   app.includes('RELEASE_FEATURES.wakeSequence ? (') &&
     app.includes('<Root.Screen name="AffirmationAlarm" component={AffirmationAlarmScreen} />') &&
     /<Root\.Screen\s+name="WakeSequence"\s+component=\{WakeSequenceScreen\}/.test(app) &&
-    app.includes("{ AffirmationAlarm: 'despertar', WakeSequence: 'despertar/ouvir/:mode?' }") &&
+    app.includes("{ AffirmationAlarm: 'despertar', WakeSequence: 'despertar/ouvir', Session: 'despertar/ouvir/session' }") &&
     app.includes('await initialWakeNotificationUrl()') &&
     app.includes('subscribeWakeNotificationUrls(listener)') &&
     app.includes('configureWakeNotifications()'),
@@ -630,17 +630,18 @@ assert.ok(
   'interruptor "Abrir com a sessão de 7 minutos" ausente, sem gravar a escolha ou mexendo nos lembretes pela tela'
 );
 assert.ok(
-  app.includes("getId={({ params }) => (params?.mode === 'session' ? 'session' : 'wake')}") &&
+  app.includes('<Root.Screen name="Session" component={SessionScreen} />') &&
+    app.includes("WakeSequence: 'despertar/ouvir', Session: 'despertar/ouvir/session'") &&
     /if \(navigation\.canGoBack\?\.\(\)\) navigation\.goBack\(\);\s*else navigation\.replace\('Main'\);/.test(
       read('screens/WakeSequenceScreen.js')
     ),
-  'sessão e despertar precisam de telas separadas (getId) e sair de uma tela aberta a frio precisa trocá-la pela Home'
+  'sessão e despertar precisam de telas separadas (rota Session) e sair de uma tela aberta a frio precisa trocá-la pela Home'
 );
 assert.ok(
-  /testID="wake-open-session"[\s\S]{0,260}navigation\.replace\('WakeSequence', \{ mode: 'session' \}\)/.test(
+  /testID="wake-open-session"[\s\S]{0,520}navigation\.replace\('Session'\)/.test(
     read('screens/WakeSequenceScreen.js')
   ),
-  'o fim do despertar comum precisa abrir a sessão numa tela nova (replace), nunca trocando o modo da mesma tela'
+  'o fim do despertar precisa abrir a sessão na tela própria dela (replace)'
 );
 const reminderActivation = alarmScreen.slice(
   alarmScreen.indexOf('const activateReminder = useCallback'),
@@ -1209,13 +1210,13 @@ async function verifyWakeReminders() {
   const wordsOnDevice = (m) => [...new Set([...m.live.values()].map((item) => `${item.content.title} | ${item.content.body}`))];
   assert.deepStrictEqual(
     wordsOnDevice(mock),
-    ['Sua sessão de 7 minutos | Toque, acenda as três estrelas e só ouça.'],
+    ['Sua sessão de 7 minutos | Toque, ponha o fone e só ouça.'],
     'lembrete que abre a sessão precisa falar da sessão, não da sequência'
   );
   await service.syncWakeReminders({ ...plan, lang: 'en' });
   assert.deepStrictEqual(
     wordsOnDevice(mock),
-    ['Your 7-minute session | Tap, light the three stars and just listen.'],
+    ['Your 7-minute session | Tap, put your headphones on and just listen.'],
     'lembrete da sessão em inglês'
   );
   await service.syncWakeReminders(plan);

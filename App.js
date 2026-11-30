@@ -76,6 +76,7 @@ import CommunityScreen from './screens/CommunityScreen';
 import MorningRitualScreen from './screens/MorningRitualScreen';
 import AffirmationAlarmScreen from './screens/AffirmationAlarmScreen';
 import WakeSequenceRun from './screens/WakeSequenceScreen';
+import SessionRun from './screens/SessionScreen';
 import DailyRitualScreen from './screens/DailyRitualScreen';
 import PracticePlanScreen from './screens/PracticePlanScreen';
 import PracticeRitualScreen from './screens/PracticeRitualScreen';
@@ -856,13 +857,9 @@ function RootNav() {
           {RELEASE_FEATURES.wakeSequence ? (
             <>
               <Root.Screen name="AffirmationAlarm" component={AffirmationAlarmScreen} />
-              {/* One instance per mode: opening the session never reuses a wake-up screen left in the stack
-                  (it would land on the final card with nothing played), nor the other way round. */}
-              <Root.Screen
-                name="WakeSequence"
-                component={WakeSequenceScreen}
-                getId={({ params }) => (params?.mode === 'session' ? 'session' : 'wake')}
-              />
+              <Root.Screen name="WakeSequence" component={WakeSequenceScreen} />
+              {/* The daily session: its own screen (one tap, plays to the end by itself). */}
+              <Root.Screen name="Session" component={SessionScreen} />
             </>
           ) : null}
           <Root.Screen name="DailyRitual" component={DailyRitualScreen} />
@@ -897,9 +894,12 @@ function RootNav() {
 function WakeSequenceScreen({ route }) {
   return <WakeSequenceRun key={route?.params?.run || 'app'} route={route} />;
 }
+function SessionScreen({ route }) {
+  return <SessionRun key={route?.params?.run || 'app'} />;
+}
 let wakeRuns = 0;
 const withWakeRun = (state) => {
-  const route = state?.routes?.find((item) => item.name === 'WakeSequence');
+  const route = state?.routes?.find((item) => item.name === 'WakeSequence' || item.name === 'Session');
   if (route) route.params = { ...route.params, run: String((wakeRuns += 1)) };
   return state;
 };
@@ -969,7 +969,7 @@ const linking = {
       },
       MorningRitual: 'sonhos',
       ...(RELEASE_FEATURES.wakeSequence
-        ? { AffirmationAlarm: 'despertar', WakeSequence: 'despertar/ouvir/:mode?' }
+        ? { AffirmationAlarm: 'despertar', WakeSequence: 'despertar/ouvir', Session: 'despertar/ouvir/session' }
         : {}),
       DailyRitual: 'ritual',
       ...(RELEASE_FEATURES.practicePlan

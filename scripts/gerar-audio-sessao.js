@@ -1,5 +1,5 @@
 // Gera o audio embutido da sessao de 7 minutos: 6 narradores x pt/en x (62 clipes de guia/Jornada + 18 da biblioteca b_*).
-// Sem `--lote` so o que ja existia (744 clipes); `--lote biblioteca` so os 216 clipes b_* (SESSION_LIBRARY, lote 1);
+// Sem `--lote` so as frases da jornada (672 clipes j_*); `--lote biblioteca` so os 216 clipes b_* (SESSION_LIBRARY, lote 1);
 // `--so <chave,chave>` limita ainda mais (ex.: amostra `atlas/pt/b_abertura_1`).
 // `--dry-run`: sem rede, imprime os caracteres e `total: <N>` (so o que falta ou mudou).
 // Gerar: ELEVENLABS_API_KEY no ambiente e `--confirm-chars <N>` igual ao total do --dry-run (custa dinheiro).
@@ -52,13 +52,12 @@ function load(relative) {
 
 const sha256 = (text) => crypto.createHash('sha256').update(text, 'utf8').digest('hex');
 
-// [{ key: '<narrador>/<lang>/<clipe>', narratorId, lang, clipId, text }] - 744 itens (960 com a biblioteca)
+// [{ key: '<narrador>/<lang>/<clipe>', narratorId, lang, clipId, text }] - 672 itens (888 com a biblioteca)
 function expectedClips(withLibrary = true) {
-  const { SESSION_GUIDE, SESSION_GUIDE_CLIPS } = load('constants/sessionGuide.js');
   const { WEEKLY_JOURNEYS } = load('constants/weeklyJourneys.js');
   const { journeyClipId } = load('utils/weeklyJourney.js');
   const { NARRATORS } = load('constants/narrators.js');
-  const texts = SESSION_GUIDE_CLIPS.map((clip) => [clip, SESSION_GUIDE[clip]]);
+  const texts = [];
   for (const theme of WEEKLY_JOURNEYS) {
     theme.days.forEach((day, index) => texts.push([journeyClipId(theme.id, index), day.line]));
   }
@@ -133,6 +132,11 @@ function readSidecar(key) {
 // adopted: MP3 no lugar + sidecar do mesmo modelo/formato e mesmos bytes. stale: sidecar cujo MP3 nao entrou no lugar.
 function reconcile(clips, manifest, model) {
   const entries = { ...((manifest && manifest.entries) || {}) };
+  // clipe que saiu do roteiro E ja foi apagado do disco: a entrada dele sai do manifesto (arquivo no lugar fica)
+  const expected = new Set(clips.map((clip) => clip.key));
+  for (const key of Object.keys(entries)) {
+    if (!expected.has(key) && !fs.existsSync(fileOf(key))) delete entries[key];
+  }
   if (Object.keys(entries).length && (manifest.model !== model || manifest.format !== FORMAT)) {
     throw new Error(
       `manifest.json e de ${manifest.model}/${manifest.format} e o atual e ${model}/${FORMAT}: os clipes nao combinam. ` +

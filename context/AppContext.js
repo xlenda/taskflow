@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { initialState } from '../constants/content';
 import {
   hasCurrentAdultCloudConsent,
@@ -10,7 +10,8 @@ import {
 import { resolveSavedLang } from '../constants/i18n';
 import { isNarratorId } from '../constants/narrators';
 import { todayISO, streakFrom } from '../utils/date';
-import { applyGuidedSessionDone } from '../utils/guidedSession';
+import { applySessionCheckin, hasGuidedSession } from '../utils/guidedSession';
+import { attachNext, createDailySession, markHeard, nextDayISO, normalizeDailySession, rollover } from '../utils/dailySession';
 import { dreamToAffirmation } from '../utils/dreamToAffirmation';
 import {
   createPracticeReceipt,
@@ -43,6 +44,7 @@ import {
   snapshotManifestationContent,
 } from '../utils/manifestationLanguage';
 import { generatePersonalizedScene } from '../services/generatePersonalizedScene';
+import { resolveDailySessionTexts } from '../services/generateDailySession';
 import { generatePersonalizedVisual } from '../services/generatePersonalizedVisual';
 import { translateManifestationScene } from '../services/translateManifestationScene';
 import {
@@ -581,6 +583,9 @@ function mergeDefensivo(parsed) {
       : null;
   // Sessão de 7 minutos: o último dia registrado é um dia de verdade ou nada.
   st.guidedSession = { lastDoneOn: validDay(st.guidedSession?.lastDoneOn) ? st.guidedSession.lastDoneOn : null };
+  // Sessão diária: a forma válida ou nada (o app cria a sessão 1). Quem vem da 1.0.2 nasce na sessão 1; o
+  // lastDoneOn antigo não entra aqui.
+  st.dailySession = normalizeDailySession(st.dailySession);
   // Terminar a entrada fixa o idioma: refazer a entrada não devolve ao do celular.
   st.langChosen = st.langChosen === true || st.onboardingDone === true;
   st.lang = resolveSavedLang(st);
@@ -904,6 +909,8 @@ export function AppProvider({ children }) {
   const evolutionRequestsRef = useRef(new Set());
   const localSceneUpgradeEpochRef = useRef(-1);
   const journeySuiteUpgradeEpochRef = useRef(-1);
+  const dailyTextsAskedRef = useRef(new Set());
+  const [foregroundCount, setForegroundCount] = useState(0);
   const personalVisualRequestsRef = useRef(new Map());
   const personalVisualFailuresRef = useRef(new Map());
   const resetInProgressRef = useRef(false);
@@ -1295,6 +1302,82 @@ export function AppProvider({ children }) {
       pauseAutomaticTextsAfterRefusal(error);
     });
   }, [applyRemoteJourneySuite, state]);
+
+  // ----- Sessão diária (spec 4 e 7) -----
+  // Voltar ao primeiro plano confere de novo o dia: a sessão seguinte entra quando o dia dela chega.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') setForegroundCount((count) => count + 1);
+    });
+    return () => subscription?.remove?.();
+  }, []);
+
+  // Guarda os textos da sessão `number` onde ela estiver: a 1ª que nasce, a atual ainda não ouvida, ou a seguinte
+  // depois da resposta. Qualquer outro caso (ela ouviu no meio do pedido) deixa tudo como está.
+  const storeSessionTexts = useCallback((number, texts, generationEpoch) => {
+    if (!mountedRef.current) return;
+    setState((s) => {
+      if (!s || generationEpoch !== generationEpochRef.current) return s;
+      const ds = s.dailySession;
+      if (!ds) return number === 1 ? { ...s, dailySession: createDailySession(texts) } : s;
+      if (number === ds.number && !ds.heardOn) return { ...s, dailySession: { ...ds, texts } };
+      if (number === ds.number + 1 && ds.answeredOn) return { ...s, dailySession: attachNext(ds, texts) };
+      return s;
+    });
+  }, []);
+
+  const sessionExists = useMemo(
+    () => !!state && state.onboardingDone === true && hasGuidedSession(state, state.lang),
+    [state]
+  );
+  const dailySession = state ? state.dailySession : null;
+  // Quem cuida da sessão: troca para a seguinte quando o dia chega, cria a sessão 1 (fim do onboarding, ou a primeira
+  // abertura de quem vem da 1.0.2) e pede os textos à IA uma vez por abertura enquanto a sessão não foi ouvida
+  // (no máximo 3 por sessão; sem consentimento ou com a IA fora, os textos do aparelho).
+  useEffect(() => {
+    const snapshot = stateRef.current;
+    if (!snapshot || !hydratedRef.current || !sessionExists) return;
+    const today = todayISO();
+    const ds = snapshot.dailySession;
+    if (rollover(ds, today) !== ds) {
+      setState((s) => (s ? { ...s, dailySession: rollover(s.dailySession, today) } : s));
+      return;
+    }
+    // A sessão cujo texto ainda pode mudar: a que ela não ouviu, ou a seguinte depois da resposta.
+    const next = Boolean(ds && ds.answeredOn);
+    if (ds && ds.heardOn && !next) return;
+    const number = !ds ? 1 : next ? ds.number + 1 : ds.number;
+    const previous = !ds ? null : next ? (ds.next ? ds.next.texts : null) : ds.texts;
+    const generationEpoch = generationEpochRef.current;
+    const askedKey = `${generationEpoch}:${number}`;
+    // A sessão que ela pode abrir agora nunca espera a rede: nasce com o texto do aparelho e a IA troca depois.
+    const localFirst = !previous && !next;
+    if (!localFirst && dailyTextsAskedRef.current.has(askedKey)) return;
+    if (!localFirst) dailyTextsAskedRef.current.add(askedKey);
+    const checkin = ds ? ds.checkins.filter((item) => item.number === number - 1).pop() : null;
+    const before = (ds && ds.texts && Array.isArray(ds.texts.used) ? ds.texts.used : []);
+    const followingDay = next ? nextDayISO(ds.heardOn) : null;
+    void (async () => {
+      const mayAsk =
+        !localFirst &&
+        cloudTextConsent(snapshot.profile) &&
+        !isKnownMinor(snapshot.profile) &&
+        !(await automaticTextsPaused());
+      const out = await resolveDailySessionTexts({
+        // without the AI-text consent (or while the device check is paused) nothing leaves the device
+        state: mayAsk ? snapshot : { ...snapshot, profile: {} },
+        number,
+        previous,
+        checkinText: checkin ? checkin.text : '',
+        usedAffirmations: next ? [...before, ...ds.texts.affirmations] : before,
+        day: followingDay && followingDay > today ? followingDay : today,
+      });
+      if (out.error === 'native_attestation_required') {
+        pauseAutomaticTextsAfterRefusal({ message: 'scene_api_403', code: out.error });
+      }
+      if (out.texts !== previous) storeSessionTexts(number, out.texts, generationEpoch);
+    })().catch(() => {});
+  }, [dailySession, sessionExists, foregroundCount, storeSessionTexts]);
 
   const retryLoad = useCallback(() => {
     loadStoredState();
@@ -2422,13 +2505,32 @@ export function AppProvider({ children }) {
     }));
   }, []);
 
-  // Fim da sessão de 7 minutos: prática de hoje, ponte (se ela fez) e a linha dela, numa gravação só.
-  const registerGuidedSession = useCallback(
-    // `day`: o dia em que a sessão começou (a tela o congela ao abrir), para a meia-noite não trocar o registro.
-    ({ note, bridge, day } = {}) =>
-      setState((s) =>
-        applyGuidedSessionDone(s, { day: day || todayISO(), note, bridge, now: new Date().toISOString() })
-      ),
+  // Sessão diária. Ouviu até o fim: `day` é o dia em que a sessão abriu (a tela o congela) e `number` a sessão
+  // aberta, para a virada da meia-noite não marcar a sessão seguinte. Reouvir não muda nada.
+  const markSessionHeard = useCallback(
+    (day, number) =>
+      setState((s) => {
+        if (!s) return s;
+        const ds = markHeard(rollover(s.dailySession, day), day, number);
+        return ds === s.dailySession ? s : { ...s, dailySession: ds };
+      }),
+    []
+  );
+  // A resposta do check-in: guarda a resposta e conta o dia em que ela ouviu, numa gravação só. A sessão seguinte
+  // nasce logo depois (o efeito acima vê a resposta e pede os textos).
+  const answerSessionCheckin = useCallback(
+    ({ day, text, via } = {}) =>
+      setState((s) => (s ? applySessionCheckin(s, { day: day || todayISO(), text, via, now: new Date().toISOString() }) : s)),
+    []
+  );
+  // Os textos da sessão seguinte (só depois da resposta); chamar de novo troca os textos.
+  const setNextSessionTexts = useCallback(
+    (texts) =>
+      setState((s) => {
+        if (!s) return s;
+        const ds = attachNext(s.dailySession, texts);
+        return ds === s.dailySession ? s : { ...s, dailySession: ds };
+      }),
     []
   );
 
@@ -3768,7 +3870,9 @@ export function AppProvider({ children }) {
       logSession,
       undoSession,
       toggleBridgeCompletion,
-      registerGuidedSession,
+      markSessionHeard,
+      answerSessionCheckin,
+      setNextSessionTexts,
       evolveManifestation,
       removeManifestation,
       toggleFavoriteAffirmation,
@@ -3821,7 +3925,9 @@ export function AppProvider({ children }) {
       logSession,
       undoSession,
       toggleBridgeCompletion,
-      registerGuidedSession,
+      markSessionHeard,
+      answerSessionCheckin,
+      setNextSessionTexts,
       evolveManifestation,
       removeManifestation,
       toggleFavoriteAffirmation,

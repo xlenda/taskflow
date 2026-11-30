@@ -106,7 +106,7 @@ assert.ok(
   app.includes('RELEASE_FEATURES.wakeSequence ? (') &&
     app.includes('<Root.Screen name="AffirmationAlarm" component={AffirmationAlarmScreen} />') &&
     /<Root\.Screen\s+name="WakeSequence"\s+component=\{WakeSequenceScreen\}/.test(app) &&
-    app.includes("{ AffirmationAlarm: 'despertar', WakeSequence: 'despertar/ouvir/:mode?' }"),
+    app.includes("{ AffirmationAlarm: 'despertar', WakeSequence: 'despertar/ouvir', Session: 'despertar/ouvir/session' }"),
   'Meu despertar and its listening route must sit inside the wakeSequence boundary'
 );
 // The native sync mounts only in 'alarm' mode, which Android never gets (scripts/verificar-alarme-afirmacao.js).
@@ -170,8 +170,8 @@ assert.ok(
       context
     ) &&
     (context.match(/hasCurrentAdultCloudConsent\(/g) || []).length === 2 &&
-    // the definition + scene upgrade, suite upgrade, new scene and the two translation checks
-    (context.match(/cloudTextConsent\(/g) || []).length === 6 &&
+    // the definition + scene upgrade, suite upgrade, new scene, the two translation checks and the daily session
+    (context.match(/cloudTextConsent\(/g) || []).length === 7 &&
     // the definition + three image paths + the Living Mirror
     (context.match(/cloudMediaConsent\(/g) || []).length === 5 &&
     evolveBlock.includes('!cloudMediaConsent(snapshot.profile)') &&

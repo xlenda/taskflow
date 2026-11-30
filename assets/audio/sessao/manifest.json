@@ -2,11 +2,6 @@
   "model": "eleven_multilingual_v2",
   "format": "mp3-48k-mono-24000",
   "entries": {
-    "atlas/en/affirm": {
-      "textSha256": "98865cfe9597a0bf0bc2605437cc3a7ba7267d911e1a41761df6ae743c2aa269",
-      "chars": 59,
-      "bytes": 21789
-    },
     "atlas/en/b_abertura_1": {
       "textSha256": "be37577da73557a0ab41ef931f318b2e2ed4552693990bfa4283314b104544f8",
       "chars": 598,
@@ -114,26 +109,6 @@
       "chars": 826,
       "bytes": 356733,
       "seconds": 59.45
-    },
-    "atlas/en/breath": {
-      "textSha256": "d758bc0ce5b70dd82f4d12778095dd7f8f716ccde04246ef4716e68862777d6d",
-      "chars": 131,
-      "bytes": 56349
-    },
-    "atlas/en/bridge": {
-      "textSha256": "231973c91bf13844608f4848b8672effa058c4918ce7240f667a4710d0aec996",
-      "chars": 57,
-      "bytes": 23517
-    },
-    "atlas/en/close": {
-      "textSha256": "b9263135db0193595024fb1ced72ccb6d856765706b6574a225870aee7571af4",
-      "chars": 76,
-      "bytes": 29709
-    },
-    "atlas/en/desire": {
-      "textSha256": "6f05562de287999d8724af3df19677dca4b291050e955a718788424a8950f01a",
-      "chars": 34,
-      "bytes": 15165
     },
     "atlas/en/j_amor_1": {
       "textSha256": "af3ad604d7abe339f30b39a92db8b5fac8f33de231a0752a8b590d4a04ab2b4f",
@@ -415,16 +390,6 @@
       "chars": 62,
       "bytes": 21789
     },
-    "atlas/en/scene": {
-      "textSha256": "8ddb7a47b389e23d4bae709a8a3c2797d12ce31655a8b38f71c8c4665c1d443e",
-      "chars": 67,
-      "bytes": 33885
-    },
-    "atlas/pt/affirm": {
-      "textSha256": "f707907bb01d11398e69a0f38f0ff1ec200de2e5b7358b8224b10a39b12515bf",
-      "chars": 63,
-      "bytes": 28845
-    },
     "atlas/pt/b_abertura_1": {
       "textSha256": "f54f1c455bf79b37b3033387c6a59ec81972b7bd6a68ef77a00f790a0bb668bb",
       "chars": 579,
@@ -532,26 +497,6 @@
       "chars": 809,
       "bytes": 376317,
       "seconds": 62.71
-    },
-    "atlas/pt/breath": {
-      "textSha256": "23755181ecb709b0cdcc4a5502cc2dafc75c666f72afa58178f0d147c964daa0",
-      "chars": 114,
-      "bytes": 57213
-    },
-    "atlas/pt/bridge": {
-      "textSha256": "cf58e1a5d7b4b7cac320e5e7b37779c5ec89665ce6c7fbd7bc88469f4922d183",
-      "chars": 61,
-      "bytes": 26109
-    },
-    "atlas/pt/close": {
-      "textSha256": "36c23ce0672f12bbbbea73987b52284dbb400eb942eae5af285e6d3002cf7866",
-      "chars": 88,
-      "bytes": 46701
-    },
-    "atlas/pt/desire": {
-      "textSha256": "fcc7983154e2ae901080e4e4d1961a6f5b87799263633089a6770f28c9d1ef73",
-      "chars": 40,
-      "bytes": 17613
     },
     "atlas/pt/j_amor_1": {
       "textSha256": "f584589741a14011b43f7bc870139a2b757f2010119dafa3b4849868a0d5bf71",
@@ -833,16 +778,6 @@
       "chars": 52,
       "bytes": 20205
     },
-    "atlas/pt/scene": {
-      "textSha256": "cce90943cceb60b135054886a041aea4f0b451204b472902caa871822aad864f",
-      "chars": 72,
-      "bytes": 32445
-    },
-    "aurora/en/affirm": {
-      "textSha256": "98865cfe9597a0bf0bc2605437cc3a7ba7267d911e1a41761df6ae743c2aa269",
-      "chars": 59,
-      "bytes": 26109
-    },
     "aurora/en/b_abertura_1": {
       "textSha256": "be37577da73557a0ab41ef931f318b2e2ed4552693990bfa4283314b104544f8",
       "chars": 598,
@@ -950,26 +885,6 @@
       "chars": 826,
       "bytes": 345933,
       "seconds": 57.65
-    },
-    "aurora/en/breath": {
-      "textSha256": "d758bc0ce5b70dd82f4d12778095dd7f8f716ccde04246ef4716e68862777d6d",
-      "chars": 131,
-      "bytes": 51741
-    },
-    "aurora/en/bridge": {
-      "textSha256": "231973c91bf13844608f4848b8672effa058c4918ce7240f667a4710d0aec996",
-      "chars": 57,
-      "bytes": 23229
-    },
-    "aurora/en/close": {
-      "textSha256": "b9263135db0193595024fb1ced72ccb6d856765706b6574a225870aee7571af4",
-      "chars": 76,
-      "bytes": 28269
-    },
-    "aurora/en/desire": {
-      "textSha256": "6f05562de287999d8724af3df19677dca4b291050e955a718788424a8950f01a",
-      "chars": 34,
-      "bytes": 13005
     },
     "aurora/en/j_amor_1": {
       "textSha256": "af3ad604d7abe339f30b39a92db8b5fac8f33de231a0752a8b590d4a04ab2b4f",
@@ -1251,16 +1166,6 @@
       "chars": 62,
       "bytes": 24093
     },
-    "aurora/en/scene": {
-      "textSha256": "8ddb7a47b389e23d4bae709a8a3c2797d12ce31655a8b38f71c8c4665c1d443e",
-      "chars": 67,
-      "bytes": 27693
-    },
-    "aurora/pt/affirm": {
-      "textSha256": "f707907bb01d11398e69a0f38f0ff1ec200de2e5b7358b8224b10a39b12515bf",
-      "chars": 63,
-      "bytes": 30717
-    },
     "aurora/pt/b_abertura_1": {
       "textSha256": "f54f1c455bf79b37b3033387c6a59ec81972b7bd6a68ef77a00f790a0bb668bb",
       "chars": 579,
@@ -1368,26 +1273,6 @@
       "chars": 809,
       "bytes": 358461,
       "seconds": 59.74
-    },
-    "aurora/pt/breath": {
-      "textSha256": "23755181ecb709b0cdcc4a5502cc2dafc75c666f72afa58178f0d147c964daa0",
-      "chars": 114,
-      "bytes": 50301
-    },
-    "aurora/pt/bridge": {
-      "textSha256": "cf58e1a5d7b4b7cac320e5e7b37779c5ec89665ce6c7fbd7bc88469f4922d183",
-      "chars": 61,
-      "bytes": 23805
-    },
-    "aurora/pt/close": {
-      "textSha256": "36c23ce0672f12bbbbea73987b52284dbb400eb942eae5af285e6d3002cf7866",
-      "chars": 88,
-      "bytes": 43245
-    },
-    "aurora/pt/desire": {
-      "textSha256": "fcc7983154e2ae901080e4e4d1961a6f5b87799263633089a6770f28c9d1ef73",
-      "chars": 40,
-      "bytes": 14877
     },
     "aurora/pt/j_amor_1": {
       "textSha256": "f584589741a14011b43f7bc870139a2b757f2010119dafa3b4849868a0d5bf71",
@@ -1669,16 +1554,6 @@
       "chars": 52,
       "bytes": 21357
     },
-    "aurora/pt/scene": {
-      "textSha256": "cce90943cceb60b135054886a041aea4f0b451204b472902caa871822aad864f",
-      "chars": 72,
-      "bytes": 37197
-    },
-    "luma/en/affirm": {
-      "textSha256": "98865cfe9597a0bf0bc2605437cc3a7ba7267d911e1a41761df6ae743c2aa269",
-      "chars": 59,
-      "bytes": 20781
-    },
     "luma/en/b_abertura_1": {
       "textSha256": "be37577da73557a0ab41ef931f318b2e2ed4552693990bfa4283314b104544f8",
       "chars": 598,
@@ -1786,26 +1661,6 @@
       "chars": 826,
       "bytes": 306909,
       "seconds": 51.14
-    },
-    "luma/en/breath": {
-      "textSha256": "d758bc0ce5b70dd82f4d12778095dd7f8f716ccde04246ef4716e68862777d6d",
-      "chars": 131,
-      "bytes": 43245
-    },
-    "luma/en/bridge": {
-      "textSha256": "231973c91bf13844608f4848b8672effa058c4918ce7240f667a4710d0aec996",
-      "chars": 57,
-      "bytes": 19053
-    },
-    "luma/en/close": {
-      "textSha256": "b9263135db0193595024fb1ced72ccb6d856765706b6574a225870aee7571af4",
-      "chars": 76,
-      "bytes": 25533
-    },
-    "luma/en/desire": {
-      "textSha256": "6f05562de287999d8724af3df19677dca4b291050e955a718788424a8950f01a",
-      "chars": 34,
-      "bytes": 11565
     },
     "luma/en/j_amor_1": {
       "textSha256": "af3ad604d7abe339f30b39a92db8b5fac8f33de231a0752a8b590d4a04ab2b4f",
@@ -2087,16 +1942,6 @@
       "chars": 62,
       "bytes": 17613
     },
-    "luma/en/scene": {
-      "textSha256": "8ddb7a47b389e23d4bae709a8a3c2797d12ce31655a8b38f71c8c4665c1d443e",
-      "chars": 67,
-      "bytes": 26829
-    },
-    "luma/pt/affirm": {
-      "textSha256": "f707907bb01d11398e69a0f38f0ff1ec200de2e5b7358b8224b10a39b12515bf",
-      "chars": 63,
-      "bytes": 24669
-    },
     "luma/pt/b_abertura_1": {
       "textSha256": "f54f1c455bf79b37b3033387c6a59ec81972b7bd6a68ef77a00f790a0bb668bb",
       "chars": 579,
@@ -2204,26 +2049,6 @@
       "chars": 809,
       "bytes": 320589,
       "seconds": 53.42
-    },
-    "luma/pt/breath": {
-      "textSha256": "23755181ecb709b0cdcc4a5502cc2dafc75c666f72afa58178f0d147c964daa0",
-      "chars": 114,
-      "bytes": 43101
-    },
-    "luma/pt/bridge": {
-      "textSha256": "cf58e1a5d7b4b7cac320e5e7b37779c5ec89665ce6c7fbd7bc88469f4922d183",
-      "chars": 61,
-      "bytes": 20493
-    },
-    "luma/pt/close": {
-      "textSha256": "36c23ce0672f12bbbbea73987b52284dbb400eb942eae5af285e6d3002cf7866",
-      "chars": 88,
-      "bytes": 35469
-    },
-    "luma/pt/desire": {
-      "textSha256": "fcc7983154e2ae901080e4e4d1961a6f5b87799263633089a6770f28c9d1ef73",
-      "chars": 40,
-      "bytes": 14589
     },
     "luma/pt/j_amor_1": {
       "textSha256": "f584589741a14011b43f7bc870139a2b757f2010119dafa3b4849868a0d5bf71",
@@ -2505,16 +2330,6 @@
       "chars": 52,
       "bytes": 18765
     },
-    "luma/pt/scene": {
-      "textSha256": "cce90943cceb60b135054886a041aea4f0b451204b472902caa871822aad864f",
-      "chars": 72,
-      "bytes": 29997
-    },
-    "nilo/en/affirm": {
-      "textSha256": "98865cfe9597a0bf0bc2605437cc3a7ba7267d911e1a41761df6ae743c2aa269",
-      "chars": 59,
-      "bytes": 31869
-    },
     "nilo/en/b_abertura_1": {
       "textSha256": "be37577da73557a0ab41ef931f318b2e2ed4552693990bfa4283314b104544f8",
       "chars": 598,
@@ -2622,26 +2437,6 @@
       "chars": 826,
       "bytes": 383805,
       "seconds": 63.96
-    },
-    "nilo/en/breath": {
-      "textSha256": "d758bc0ce5b70dd82f4d12778095dd7f8f716ccde04246ef4716e68862777d6d",
-      "chars": 131,
-      "bytes": 64269
-    },
-    "nilo/en/bridge": {
-      "textSha256": "231973c91bf13844608f4848b8672effa058c4918ce7240f667a4710d0aec996",
-      "chars": 57,
-      "bytes": 28845
-    },
-    "nilo/en/close": {
-      "textSha256": "b9263135db0193595024fb1ced72ccb6d856765706b6574a225870aee7571af4",
-      "chars": 76,
-      "bytes": 33597
-    },
-    "nilo/en/desire": {
-      "textSha256": "6f05562de287999d8724af3df19677dca4b291050e955a718788424a8950f01a",
-      "chars": 34,
-      "bytes": 15453
     },
     "nilo/en/j_amor_1": {
       "textSha256": "af3ad604d7abe339f30b39a92db8b5fac8f33de231a0752a8b590d4a04ab2b4f",
@@ -2923,16 +2718,6 @@
       "chars": 62,
       "bytes": 28845
     },
-    "nilo/en/scene": {
-      "textSha256": "8ddb7a47b389e23d4bae709a8a3c2797d12ce31655a8b38f71c8c4665c1d443e",
-      "chars": 67,
-      "bytes": 35181
-    },
-    "nilo/pt/affirm": {
-      "textSha256": "f707907bb01d11398e69a0f38f0ff1ec200de2e5b7358b8224b10a39b12515bf",
-      "chars": 63,
-      "bytes": 34893
-    },
     "nilo/pt/b_abertura_1": {
       "textSha256": "f54f1c455bf79b37b3033387c6a59ec81972b7bd6a68ef77a00f790a0bb668bb",
       "chars": 579,
@@ -3040,26 +2825,6 @@
       "chars": 809,
       "bytes": 387693,
       "seconds": 64.61
-    },
-    "nilo/pt/breath": {
-      "textSha256": "23755181ecb709b0cdcc4a5502cc2dafc75c666f72afa58178f0d147c964daa0",
-      "chars": 114,
-      "bytes": 68157
-    },
-    "nilo/pt/bridge": {
-      "textSha256": "cf58e1a5d7b4b7cac320e5e7b37779c5ec89665ce6c7fbd7bc88469f4922d183",
-      "chars": 61,
-      "bytes": 29709
-    },
-    "nilo/pt/close": {
-      "textSha256": "36c23ce0672f12bbbbea73987b52284dbb400eb942eae5af285e6d3002cf7866",
-      "chars": 88,
-      "bytes": 50301
-    },
-    "nilo/pt/desire": {
-      "textSha256": "fcc7983154e2ae901080e4e4d1961a6f5b87799263633089a6770f28c9d1ef73",
-      "chars": 40,
-      "bytes": 17469
     },
     "nilo/pt/j_amor_1": {
       "textSha256": "f584589741a14011b43f7bc870139a2b757f2010119dafa3b4849868a0d5bf71",
@@ -3341,16 +3106,6 @@
       "chars": 52,
       "bytes": 24381
     },
-    "nilo/pt/scene": {
-      "textSha256": "cce90943cceb60b135054886a041aea4f0b451204b472902caa871822aad864f",
-      "chars": 72,
-      "bytes": 37773
-    },
-    "rio/en/affirm": {
-      "textSha256": "98865cfe9597a0bf0bc2605437cc3a7ba7267d911e1a41761df6ae743c2aa269",
-      "chars": 59,
-      "bytes": 22077
-    },
     "rio/en/b_abertura_1": {
       "textSha256": "be37577da73557a0ab41ef931f318b2e2ed4552693990bfa4283314b104544f8",
       "chars": 598,
@@ -3458,26 +3213,6 @@
       "chars": 826,
       "bytes": 367965,
       "seconds": 61.32
-    },
-    "rio/en/breath": {
-      "textSha256": "d758bc0ce5b70dd82f4d12778095dd7f8f716ccde04246ef4716e68862777d6d",
-      "chars": 131,
-      "bytes": 51453
-    },
-    "rio/en/bridge": {
-      "textSha256": "231973c91bf13844608f4848b8672effa058c4918ce7240f667a4710d0aec996",
-      "chars": 57,
-      "bytes": 23229
-    },
-    "rio/en/close": {
-      "textSha256": "b9263135db0193595024fb1ced72ccb6d856765706b6574a225870aee7571af4",
-      "chars": 76,
-      "bytes": 25821
-    },
-    "rio/en/desire": {
-      "textSha256": "6f05562de287999d8724af3df19677dca4b291050e955a718788424a8950f01a",
-      "chars": 34,
-      "bytes": 14301
     },
     "rio/en/j_amor_1": {
       "textSha256": "af3ad604d7abe339f30b39a92db8b5fac8f33de231a0752a8b590d4a04ab2b4f",
@@ -3759,16 +3494,6 @@
       "chars": 62,
       "bytes": 21357
     },
-    "rio/en/scene": {
-      "textSha256": "8ddb7a47b389e23d4bae709a8a3c2797d12ce31655a8b38f71c8c4665c1d443e",
-      "chars": 67,
-      "bytes": 30285
-    },
-    "rio/pt/affirm": {
-      "textSha256": "f707907bb01d11398e69a0f38f0ff1ec200de2e5b7358b8224b10a39b12515bf",
-      "chars": 63,
-      "bytes": 25533
-    },
     "rio/pt/b_abertura_1": {
       "textSha256": "f54f1c455bf79b37b3033387c6a59ec81972b7bd6a68ef77a00f790a0bb668bb",
       "chars": 579,
@@ -3876,26 +3601,6 @@
       "chars": 809,
       "bytes": 351837,
       "seconds": 58.63
-    },
-    "rio/pt/breath": {
-      "textSha256": "23755181ecb709b0cdcc4a5502cc2dafc75c666f72afa58178f0d147c964daa0",
-      "chars": 114,
-      "bytes": 49437
-    },
-    "rio/pt/bridge": {
-      "textSha256": "cf58e1a5d7b4b7cac320e5e7b37779c5ec89665ce6c7fbd7bc88469f4922d183",
-      "chars": 61,
-      "bytes": 22941
-    },
-    "rio/pt/close": {
-      "textSha256": "36c23ce0672f12bbbbea73987b52284dbb400eb942eae5af285e6d3002cf7866",
-      "chars": 88,
-      "bytes": 36333
-    },
-    "rio/pt/desire": {
-      "textSha256": "fcc7983154e2ae901080e4e4d1961a6f5b87799263633089a6770f28c9d1ef73",
-      "chars": 40,
-      "bytes": 14877
     },
     "rio/pt/j_amor_1": {
       "textSha256": "f584589741a14011b43f7bc870139a2b757f2010119dafa3b4849868a0d5bf71",
@@ -4177,16 +3882,6 @@
       "chars": 52,
       "bytes": 18477
     },
-    "rio/pt/scene": {
-      "textSha256": "cce90943cceb60b135054886a041aea4f0b451204b472902caa871822aad864f",
-      "chars": 72,
-      "bytes": 30717
-    },
-    "serena/en/affirm": {
-      "textSha256": "98865cfe9597a0bf0bc2605437cc3a7ba7267d911e1a41761df6ae743c2aa269",
-      "chars": 59,
-      "bytes": 31005
-    },
     "serena/en/b_abertura_1": {
       "textSha256": "be37577da73557a0ab41ef931f318b2e2ed4552693990bfa4283314b104544f8",
       "chars": 598,
@@ -4294,26 +3989,6 @@
       "chars": 826,
       "bytes": 385821,
       "seconds": 64.3
-    },
-    "serena/en/breath": {
-      "textSha256": "d758bc0ce5b70dd82f4d12778095dd7f8f716ccde04246ef4716e68862777d6d",
-      "chars": 131,
-      "bytes": 63405
-    },
-    "serena/en/bridge": {
-      "textSha256": "231973c91bf13844608f4848b8672effa058c4918ce7240f667a4710d0aec996",
-      "chars": 57,
-      "bytes": 27405
-    },
-    "serena/en/close": {
-      "textSha256": "b9263135db0193595024fb1ced72ccb6d856765706b6574a225870aee7571af4",
-      "chars": 76,
-      "bytes": 33309
-    },
-    "serena/en/desire": {
-      "textSha256": "6f05562de287999d8724af3df19677dca4b291050e955a718788424a8950f01a",
-      "chars": 34,
-      "bytes": 15453
     },
     "serena/en/j_amor_1": {
       "textSha256": "af3ad604d7abe339f30b39a92db8b5fac8f33de231a0752a8b590d4a04ab2b4f",
@@ -4595,16 +4270,6 @@
       "chars": 62,
       "bytes": 23229
     },
-    "serena/en/scene": {
-      "textSha256": "8ddb7a47b389e23d4bae709a8a3c2797d12ce31655a8b38f71c8c4665c1d443e",
-      "chars": 67,
-      "bytes": 34893
-    },
-    "serena/pt/affirm": {
-      "textSha256": "f707907bb01d11398e69a0f38f0ff1ec200de2e5b7358b8224b10a39b12515bf",
-      "chars": 63,
-      "bytes": 37197
-    },
     "serena/pt/b_abertura_1": {
       "textSha256": "f54f1c455bf79b37b3033387c6a59ec81972b7bd6a68ef77a00f790a0bb668bb",
       "chars": 579,
@@ -4712,26 +4377,6 @@
       "chars": 809,
       "bytes": 385533,
       "seconds": 64.25
-    },
-    "serena/pt/breath": {
-      "textSha256": "23755181ecb709b0cdcc4a5502cc2dafc75c666f72afa58178f0d147c964daa0",
-      "chars": 114,
-      "bytes": 64989
-    },
-    "serena/pt/bridge": {
-      "textSha256": "cf58e1a5d7b4b7cac320e5e7b37779c5ec89665ce6c7fbd7bc88469f4922d183",
-      "chars": 61,
-      "bytes": 31005
-    },
-    "serena/pt/close": {
-      "textSha256": "36c23ce0672f12bbbbea73987b52284dbb400eb942eae5af285e6d3002cf7866",
-      "chars": 88,
-      "bytes": 47565
-    },
-    "serena/pt/desire": {
-      "textSha256": "fcc7983154e2ae901080e4e4d1961a6f5b87799263633089a6770f28c9d1ef73",
-      "chars": 40,
-      "bytes": 16605
     },
     "serena/pt/j_amor_1": {
       "textSha256": "f584589741a14011b43f7bc870139a2b757f2010119dafa3b4849868a0d5bf71",
@@ -5012,11 +4657,6 @@
       "textSha256": "01b76504b809dd4de3135f891f3cebeec5f5c05c018e65ede2fa160e397cbad8",
       "chars": 52,
       "bytes": 24381
-    },
-    "serena/pt/scene": {
-      "textSha256": "cce90943cceb60b135054886a041aea4f0b451204b472902caa871822aad864f",
-      "chars": 72,
-      "bytes": 41949
     }
   }
 }

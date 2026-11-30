@@ -3,7 +3,10 @@
 // tentativa na abertura seguinte enquanto a sessão não foi ouvida, no máximo 3 por sessão. As decisões são puras:
 // o AppContext só as chama. O contador de tentativas viaja em texts.aiAttempts (normalizeDailySession o preserva).
 import { CLOUD_CONSENT_VERSION, hasCurrentCloudConsentVersion } from '../constants/cloudConsent';
+import { txt } from '../constants/i18n';
 import { DAILY_TEXT_LIMITS, localDailyTexts, validDailyTexts } from '../utils/dailySession';
+import { anchorManifestationForState } from '../utils/personalJourney';
+import { journeyForDay } from '../utils/weeklyJourney';
 import {
   API_TIMEOUT_MS,
   minimizeProfile,
@@ -145,4 +148,47 @@ export function settleDailySessionTexts({ consent, result, previous, input = {} 
   });
   const texts = { ...local, aiAttempts };
   return { texts, retry: mayRequestDailySession({ consent, texts }) };
+}
+
+/**
+ * One opening's work for the texts of session `number` (not heard yet): at most one request to the server, else the
+ * device's own texts. state: the app state (anchor scene, profile, lang); previous: the texts stored for this
+ * session, null the first time; checkinText: her latest answer; usedAffirmations: the ones before this session;
+ * day: the day she will hear it (the week's journey). `request` only changes in tests.
+ * -> { texts, retry, asked, error }: texts === previous when nothing changed; `used` travels with new texts.
+ */
+export async function resolveDailySessionTexts({
+  state,
+  number,
+  previous = null,
+  checkinText,
+  usedAffirmations,
+  day,
+  request = requestDailySession,
+  signal,
+} = {}) {
+  const lang = state && state.lang === 'en' ? 'en' : 'pt';
+  const anchor = anchorManifestationForState(state);
+  const title = txt(anchor && anchor.title, lang);
+  const input = {
+    profile: state && state.profile,
+    lang,
+    desire: title,
+    sceneTitle: title,
+    journey: journeyForDay(day),
+    checkinText,
+    usedAffirmations,
+    number,
+  };
+  const body = buildDailySessionRequest(input);
+  const consent = body !== null;
+  const asked = mayRequestDailySession({ consent, heard: false, texts: previous });
+  const result = asked ? await request(body, { signal }) : undefined;
+  const settled = settleDailySessionTexts({ consent, result, previous, input });
+  return {
+    texts: settled.texts === previous ? previous : { ...settled.texts, used: lastUsed(usedAffirmations) },
+    retry: settled.retry,
+    asked,
+    error: result && !result.ok ? result.error : null,
+  };
 }

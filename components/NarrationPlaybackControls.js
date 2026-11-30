@@ -66,8 +66,10 @@ export default function NarrationPlaybackControls() {
   const [stopTooltipVisible, setStopTooltipVisible] = React.useState(false);
   const lang = state?.lang === 'en' ? 'en' : 'pt';
   const copy = COPY[lang];
+  // The daily session has its own screen and its own controls: this bar stays out of it.
   const visible =
     Boolean(narration.activePlaybackId) &&
+    !String(narration.activePlaybackId).startsWith('session:') &&
     (narration.isLoading || narration.isPlaying || narration.isPaused || narration.isReady);
   const progress = clampProgress(narration.progress);
   const progressPercent = Math.round(progress * 100);

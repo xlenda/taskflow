@@ -77,7 +77,7 @@ O script nunca executa eas login, nunca pede senha e nunca grava credenciais.
 o envio para revisao da App Store continua manual.
 Todos os modos exigem a chave publica do RevenueCat no EAS production
 (EXPO_PUBLIC_REVENUECAT_IOS_API_KEY, formato appl_...) e o audio da sessao
-completo (npm run verify:session-audio: os 744 clipes gerados e no manifesto).
+completo (npm run verify:session-audio: os 888 clipes gerados e no manifesto).
 '@ | Write-Output
 }
 

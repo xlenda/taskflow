@@ -2145,6 +2145,8 @@ async function main() {
   const wakeMocks = {
     ...mocks,
     ...sceneFiles,
+    // the track of the daily session (an MP3 require): only the "7-minute session" button at the end reads it
+    '../constants/sessionMusic': { sessionTrackFor: () => 'aurora' },
     'react-native': {
       ...RN,
       Pressable: 'Pressable',

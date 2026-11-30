@@ -1078,6 +1078,8 @@ async function main() {
       '../components/AiContentReportAction': esDefault('AiContentReportAction'),
       '../components/cenaViva/imageSource': { imageUriForCenaViva: async () => 'scene.jpg' },
       '../constants/brand': { SERIF: 'serif' },
+      // the track of the daily session (an MP3 require): only the tap on "7-minute session" at the end reads it
+      '../constants/sessionMusic': { sessionTrackFor: () => 'aurora' },
       '../context/AppContext': { useApp: () => ({ state: { ...appState, profile: wakeProfile } }) },
       '../ui/theme': { useTheme: () => theme },
       '../utils/colors': { accentAt: () => '#123456', alpha: () => '#123456' },
@@ -1293,6 +1295,9 @@ async function main() {
           }),
         },
         '../constants/content': { CATEGORIES: [], categoryMeta: () => ({ accent: 0, icon: 'leaf' }) },
+        // the session card (music and voice unlocked in its tap): no card here, no manifestations
+        '../constants/sessionMusic': { sessionTrackFor: () => 'aurora' },
+        '../context/NarrationContext': { useNarration: () => ({}) },
         '../constants/brand': { APP_NAME: 'Celeste' },
         '../constants/releaseFeatures': { RELEASE_FEATURES: flags },
         // A Home só pergunta o modo do despertar para o rótulo do cartão ("Despertador ativo" x "Lembrete").
