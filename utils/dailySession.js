@@ -1,5 +1,5 @@
 // Sessão diária (spec 2026-11-30, seções 4 e 7). Tarefa 2: limites dos textos pessoais, validação e os modelos
-// locais (sem consentimento de texto por IA, ou com a IA fora). A Tarefa 5 completa este arquivo com a regra do dia.
+// locais (sem consentimento de texto por IA, ou com a IA fora). Tarefa 5: a regra do dia (ouvir + responder).
 // CommonJS de propósito: o servidor (api/gerar-cena.js, Tarefa 10) lê os mesmos limites.
 const { CARE_SIGNALS } = require('../api/_celeste-prompts');
 
@@ -279,4 +279,117 @@ function localDailyTexts({ desire, lang, checkinText, journeyAction, usedAffirma
   return { recognition, affirmations, closing, lang: locale, source: 'local', care: false };
 }
 
-module.exports = { DAILY_TEXT_LIMITS, localDailyTexts, validDailyTexts };
+// ---------- Regra do dia (spec 4) ----------
+// O dia só conta quando ela OUVE e RESPONDE. O dia contado é o dia em que ouviu (o dia local congelado ao abrir a
+// sessão, que a tela passa), uma vez só; sem resposta não há sessão nova. Quem vem da 1.0.2 nasce na sessão 1 (o
+// `guidedSession.lastDoneOn` antigo não entra aqui): o dia já contado não conta de novo porque applyGuidedSessionDone
+// só acrescenta o dia que ainda não está em `sessions`.
+const DAILY_CHECKINS_KEPT = 30;
+const DAY_MS = 86400000;
+
+// 'AAAA-MM-DD' de um dia que existe -> ms UTC; qualquer outra coisa -> null.
+function dayValue(dayISO) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dayISO));
+  if (!match) return null;
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  return date.toISOString().slice(0, 10) === dayISO ? date.getTime() : null;
+}
+const isDay = (dayISO) => dayValue(dayISO) !== null;
+
+function nextDayISO(dayISO) {
+  const time = dayValue(dayISO);
+  return time === null ? null : new Date(time + DAY_MS).toISOString().slice(0, 10);
+}
+
+const isTexts = (texts) =>
+  Boolean(texts) &&
+  typeof texts.recognition === 'string' &&
+  Array.isArray(texts.affirmations) &&
+  texts.affirmations.every((text) => typeof text === 'string') &&
+  typeof texts.closing === 'string';
+const checkinOf = (day, number, text, via) => ({
+  day,
+  number,
+  text: clean(text, DAILY_TEXT_LIMITS.checkin),
+  via: via === 'voice' ? 'voice' : 'text',
+});
+
+// O que vem do armazenamento: a forma válida ou null (o app cria a sessão 1). Resposta sem ter ouvido e próxima sem
+// resposta são descartadas; a próxima fica sempre no dia seguinte ao ouvir.
+function normalizeDailySession(value) {
+  if (!value || !Number.isInteger(value.number) || value.number < 1 || !isTexts(value.texts)) return null;
+  const heardOn = isDay(value.heardOn) ? value.heardOn : null;
+  const answeredOn = heardOn && isDay(value.answeredOn) ? value.answeredOn : null;
+  const next = value.next;
+  return {
+    number: value.number,
+    texts: value.texts,
+    heardOn,
+    answeredOn,
+    next:
+      answeredOn && next && next.number === value.number + 1 && isTexts(next.texts)
+        ? { number: next.number, texts: next.texts, availableOn: nextDayISO(heardOn) }
+        : null,
+    checkins: (Array.isArray(value.checkins) ? value.checkins : [])
+      .filter((c) => c && isDay(c.day) && Number.isInteger(c.number) && typeof c.text === 'string')
+      .map((c) => checkinOf(c.day, c.number, c.text, c.via))
+      .slice(-DAILY_CHECKINS_KEPT),
+  };
+}
+
+function createDailySession(texts) {
+  return { number: 1, texts, heardOn: null, answeredOn: null, next: null, checkins: [] };
+}
+
+// Ouviu até o fim: grava só a 1ª vez. `number` (o da sessão aberta) impede que o fim de uma sessão reouvida marque a
+// seguinte quando a virada da meia-noite troca a sessão no meio.
+function markHeard(ds, dayISO, number) {
+  if (!ds || ds.heardOn || !isDay(dayISO) || (number !== undefined && number !== ds.number)) return ds;
+  return { ...ds, heardOn: dayISO };
+}
+
+// -> { ds, countedDay }: countedDay é o dia em que ouviu; null sem ter ouvido, já respondida ou com menos de 2 letras.
+function answerCheckin(ds, { day, text, via } = {}) {
+  const checkin = checkinOf(day, ds && ds.number, text, via);
+  if (!ds || !ds.heardOn || ds.answeredOn || !isDay(day) || (checkin.text.match(/\p{L}/gu) || []).length < 2) {
+    return { ds, countedDay: null };
+  }
+  return {
+    ds: { ...ds, answeredOn: day, checkins: [...(ds.checkins || []), checkin].slice(-DAILY_CHECKINS_KEPT) },
+    countedDay: ds.heardOn,
+  };
+}
+
+// Só depois da resposta. Chamar de novo troca os textos (a IA chegou depois do modelo local).
+function attachNext(ds, texts) {
+  if (!ds || !ds.heardOn || !ds.answeredOn) return ds;
+  return { ...ds, next: { number: ds.number + 1, texts, availableOn: nextDayISO(ds.heardOn) } };
+}
+
+// A próxima vira a atual quando chega o dia dela; senão devolve o mesmo objeto.
+function rollover(ds, todayISO) {
+  if (!ds || !ds.answeredOn || !ds.next || !isDay(todayISO) || todayISO < ds.next.availableOn) return ds;
+  return { number: ds.next.number, texts: ds.next.texts, heardOn: null, answeredOn: null, next: null, checkins: ds.checkins };
+}
+
+// 'listen' | 'answer' | 'tomorrow'. Com a próxima já disponível diz 'listen': o app faz o rollover antes de tocar.
+function sessionCardState(ds, todayISO) {
+  if (!ds || !ds.heardOn) return 'listen';
+  if (!ds.answeredOn) return 'answer';
+  return ds.next && isDay(todayISO) && todayISO >= ds.next.availableOn ? 'listen' : 'tomorrow';
+}
+
+module.exports = {
+  DAILY_CHECKINS_KEPT,
+  DAILY_TEXT_LIMITS,
+  answerCheckin,
+  attachNext,
+  createDailySession,
+  localDailyTexts,
+  markHeard,
+  nextDayISO,
+  normalizeDailySession,
+  rollover,
+  sessionCardState,
+  validDailyTexts,
+};
