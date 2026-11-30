@@ -50,6 +50,7 @@ const GOOGLE = {
     'https://pagead2.googlesyndication.com',
     'https://www.google.com',
     'https://www.google.com.br',
+    'https://google.com',
   ],
   connect: [
     'https://www.googletagmanager.com',
@@ -200,11 +201,14 @@ function browser({ url = `${SITE}/`, saved, storageFails = false, navigator } = 
   };
 }
 
-function loadTracking(env, { edit, ads } = {}) {
+// Por padrão os casos rodam com a tag do Google vazia (só a Meta), seja qual for o ID real em constants/ads.js;
+// os casos do Google ligado passam o próprio `ads`.
+const META_ONLY_ADS = { META_PIXEL_ID: PIXEL_ID, GOOGLE_ADS_ID: '', GOOGLE_ADS_SIGNUP_LABEL: '' };
+function loadTracking(env, { edit, ads = META_ONLY_ADS } = {}) {
   return load('utils/adTracking.web.js', {
     env,
     edit,
-    mocks: ads ? { 'constants/ads': ads } : {},
+    mocks: { 'constants/ads': ads },
   });
 }
 

@@ -4,8 +4,8 @@ export const META_PIXEL_ID = '1822816372332275';
 
 // Tag do Google Ads: vazia = desligada (nada carrega e nenhum domínio do Google é chamado).
 // Quando a conta tiver a tag, preencha 'AW-...' e, para contar o cadastro, o rótulo da conversão.
-export const GOOGLE_ADS_ID = '';
-export const GOOGLE_ADS_SIGNUP_LABEL = '';
+export const GOOGLE_ADS_ID = 'AW-18574238701';
+export const GOOGLE_ADS_SIGNUP_LABEL = '2ziPCOPYzsIdEO3H8ZhF';
 
 // Ficha da Celeste na App Store com o rótulo de campanha do site (ct). O parâmetro pt= (token do
 // provedor) entra aqui quando o App Store Connect liberar o link de campanha.
