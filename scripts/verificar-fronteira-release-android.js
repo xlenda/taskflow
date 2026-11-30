@@ -109,8 +109,10 @@ assert.ok(
     app.includes("{ AffirmationAlarm: 'despertar', WakeSequence: 'despertar/ouvir/:mode?' }"),
   'Meu despertar and its listening route must sit inside the wakeSequence boundary'
 );
+// The native sync mounts only in 'alarm' mode, which Android never gets (scripts/verificar-alarme-afirmacao.js).
 assert.ok(
-  app.includes('RELEASE_FEATURES.affirmationAlarm ? <NativeAlarmContentSync /> : null'),
+  app.includes("{wakeModeForPlatform(Platform) === 'alarm' ? <NativeAlarmContentSync /> : null}") &&
+    read('services/affirmationAlarm.js').includes("if (platform && platform.OS === 'android') return 'reminder';"),
   'Android store build must not run native alarm synchronization'
 );
 assert.ok(

@@ -23,6 +23,7 @@ import PrimaryButton from '../components/PrimaryButton';
 import { RELEASE_FEATURES } from '../constants/releaseFeatures';
 import { useApp } from '../context/AppContext';
 import {
+  alarmVoiceOrDeviceSpeech,
   cancelAffirmationAlarm,
   getAffirmationAlarmCapability,
   requestAffirmationAlarmAuthorization,
@@ -458,15 +459,14 @@ export default function AffirmationAlarmScreen() {
         return;
       }
       activationStage = 'voice';
-      const prepared = await narration.preparePersonal({
-        text: selected.text,
-        lang: selected.lang || lang,
+      // Without the Celeste voice the device speaks the phrase (soundSource 'local_speech').
+      const audioBase64Wav = await alarmVoiceOrDeviceSpeech(async () => {
+        const prepared = await narration.preparePersonal({
+          text: selected.text,
+          lang: selected.lang || lang,
+        });
+        return prepared.ok ? wavBytesToBase64(prepared.bytes) : null;
       });
-      if (!prepared.ok || !(prepared.bytes instanceof Uint8Array)) {
-        if (mountedRef.current) setFeedback('voice_failed');
-        return;
-      }
-      const audioBase64Wav = wavBytesToBase64(prepared.bytes);
       activationStage = 'schedule';
       const response = await scheduleAffirmationAlarm({
         time,

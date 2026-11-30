@@ -318,7 +318,7 @@ function normalizeScheduleInput(input) {
 function normalizeTestInput(input) {
   const content = normalizeAlarmContent(input, DEFAULT_TEST_ALARM_ID);
   if (content.error) return content;
-  const delaySeconds = input.delaySeconds == null ? 60 : Number(input.delaySeconds);
+  const delaySeconds = input.delaySeconds == null ? 10 : Number(input.delaySeconds);
   if (!Number.isInteger(delaySeconds) || delaySeconds < 10 || delaySeconds > 300) {
     return { error: 'invalid_test_delay' };
   }
@@ -585,3 +585,25 @@ export const requestAffirmationAlarmAuthorization = serializedAlarm.requestAutho
 export const scheduleAffirmationAlarm = serializedAlarm.schedule;
 export const replaceScheduledAffirmationAlarm = serializedAlarm.replaceScheduled;
 export const cancelAffirmationAlarm = serializedAlarm.cancel;
+// { affirmation, locale, audioBase64Wav? } -> rings once in 10 s with the sound the alarm will use.
+export const testAffirmationAlarm = serializedAlarm.test;
+
+// How this device wakes her: AlarmKit on iOS 26+; an ordinary reminder with
+// sound (expo-notifications) on older iPhones and on Android; nothing on the web.
+export function wakeModeForPlatform(platform = Platform) {
+  if (platform && platform.OS === 'android') return 'reminder';
+  if (!platform || platform.OS !== 'ios') return 'none';
+  return iosMajor(platform.Version) >= AFFIRMATION_ALARM_MIN_IOS_VERSION ? 'alarm' : 'reminder';
+}
+
+// The Celeste voice (a WAV) when the cloud delivers it; otherwise undefined, and
+// the alarm is scheduled with the device speaking the phrase (soundSource
+// 'local_speech'): a failed voice never leaves her without an alarm.
+export async function alarmVoiceOrDeviceSpeech(prepareWav) {
+  try {
+    const wav = await prepareWav();
+    return typeof wav === 'string' && wav ? wav : undefined;
+  } catch (_error) {
+    return undefined;
+  }
+}

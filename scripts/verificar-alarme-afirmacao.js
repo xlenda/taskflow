@@ -77,7 +77,8 @@ function makePCM16WavBase64({ sampleRate = 24_000, frameCount = 240 } = {}) {
   return wav.toString('base64');
 }
 
-function loadService() {
+// platform/nativeModule falsos chegam aos exports prontos (testAffirmationAlarm & cia), não só ao adaptador.
+function loadService({ platform = { OS: 'web', Version: undefined }, nativeModule = null } = {}) {
   const source = fs.readFileSync(serviceFile, 'utf8');
   const compiled = transformSync(source, {
     filename: serviceFile,
@@ -90,10 +91,10 @@ function loadService() {
   const originalLoad = Module._load;
   Module._load = (request, parent, isMain) => {
     if (request === 'expo-modules-core') {
-      return { requireOptionalNativeModule: () => null };
+      return { requireOptionalNativeModule: () => nativeModule };
     }
     if (request === 'react-native') {
-      return { NativeModules: {}, Platform: { OS: 'web', Version: undefined } };
+      return { NativeModules: {}, Platform: platform };
     }
     return originalLoad(request, parent, isMain);
   };
@@ -397,6 +398,232 @@ async function main() {
   const tested = await ios.test({ affirmation: 'I am awake.', delaySeconds: 30 });
   assert.strictEqual(tested.ok, true);
   assert.strictEqual(tested.test, true);
+
+  // Despertador 1.0.3: modo pela versão do aparelho (iOS 26+ alarme; iOS < 26 e Android lembrete; site nada).
+  for (const [platform, mode] of [
+    [{ OS: 'ios', Version: '18.5' }, 'reminder'],
+    [{ OS: 'ios', Version: '25.9' }, 'reminder'],
+    [{ OS: 'ios', Version: undefined }, 'reminder'],
+    [{ OS: 'ios', Version: '26.0' }, 'alarm'],
+    [{ OS: 'ios', Version: 26 }, 'alarm'],
+    [{ OS: 'ios', Version: '27.1' }, 'alarm'],
+    [{ OS: 'android', Version: 35 }, 'reminder'],
+    [{ OS: 'web' }, 'none'],
+  ]) {
+    assert.strictEqual(
+      service.wakeModeForPlatform(platform),
+      mode,
+      `${platform.OS} ${platform.Version}: modo do despertador errado (iPhone abaixo do 26 fica sem nada)`
+    );
+  }
+
+  // "Testar despertador": o export pronto chama o `test` nativo para tocar em 10 s com o som preparado.
+  const deviceCalls = [];
+  const deviceNative = {
+    async getCapability() {
+      return { supported: true, authorization: 'authorized', apiVersion: '2', scheduledAlarmIds: [] };
+    },
+    async requestAuthorization() {
+      return { authorization: 'authorized' };
+    },
+    async schedule(payload) {
+      deviceCalls.push(['schedule', payload]);
+      return {
+        ok: true,
+        alarmId: payload.alarmId,
+        soundSource: payload.audioBase64Wav ? 'neural_wav' : 'local_speech',
+      };
+    },
+    async cancel(payload) {
+      return { ok: true, alarmId: payload.alarmId };
+    },
+    async test(payload) {
+      deviceCalls.push(['test', payload]);
+      return {
+        ok: true,
+        alarmId: payload.alarmId,
+        soundSource: payload.audioBase64Wav ? 'neural_wav' : 'local_speech',
+      };
+    },
+  };
+  const onDevice = loadService({ platform: { OS: 'ios', Version: '26.0' }, nativeModule: deviceNative });
+  assert.strictEqual(typeof onDevice.testAffirmationAlarm, 'function', 'testAffirmationAlarm não é exportado');
+  assert.strictEqual((await onDevice.getAffirmationAlarmCapability()).canTest, true, 'canTest com o nativo pronto');
+  const rang = await onDevice.testAffirmationAlarm({
+    affirmation: 'Eu acordo com calma.',
+    locale: 'pt-BR',
+    audioBase64Wav: neuralWav,
+  });
+  assert.deepStrictEqual(
+    { ok: rang.ok, test: rang.test, soundSource: rang.soundSource },
+    { ok: true, test: true, soundSource: 'neural_wav' }
+  );
+  const testPayload = deviceCalls.find(([name]) => name === 'test')[1];
+  assert.strictEqual(testPayload.delaySeconds, 10, 'o teste precisa tocar em 10 s');
+  assert.strictEqual(testPayload.affirmation, 'Eu acordo com calma.');
+  assert.strictEqual(testPayload.locale, 'pt-BR');
+  assert.strictEqual(testPayload.audioBase64Wav, neuralWav, 'o teste toca o mesmo som que o alarme vai usar');
+
+  // Nativo sem `test` (build antigo) não passa por completo: canTest falso e o motivo dito.
+  const { test: _noTest, ...withoutTest } = deviceNative;
+  const incompleteCapability = await service
+    .createAffirmationAlarmAdapter({ platform: { OS: 'ios', Version: '26.0' }, getNativeModule: () => withoutTest })
+    .getCapability();
+  assert.deepStrictEqual(
+    {
+      status: incompleteCapability.status,
+      missingMethods: incompleteCapability.missingMethods,
+      canTest: incompleteCapability.canTest,
+    },
+    { status: 'native_module_incomplete', missingMethods: ['test'], canTest: false },
+    '`test` precisa estar entre os métodos nativos obrigatórios'
+  );
+
+  // Voz na nuvem falhou (sem consentimento, sem rede, cota): agenda com a fala do aparelho em vez de desistir.
+  for (const failingVoice of [
+    async () => {
+      throw new Error('quota');
+    },
+    async () => null,
+    async () => '',
+  ]) {
+    assert.strictEqual(await service.alarmVoiceOrDeviceSpeech(failingVoice), undefined);
+  }
+  assert.strictEqual(await service.alarmVoiceOrDeviceSpeech(async () => neuralWav), neuralWav);
+  const spokenWav = await onDevice.alarmVoiceOrDeviceSpeech(async () => {
+    throw new Error('offline');
+  });
+  const spoken = await onDevice.scheduleAffirmationAlarm({
+    time: '06:45',
+    affirmation: 'Eu acordo com calma.',
+    locale: 'pt-BR',
+    audioBase64Wav: spokenWav,
+  });
+  const spokenPayload = deviceCalls.filter(([name]) => name === 'schedule').at(-1)[1];
+  assert.strictEqual(spoken.ok, true, 'voz falhando precisa agendar mesmo assim');
+  assert.ok(!('audioBase64Wav' in spokenPayload), 'sem voz da nuvem o WAV não atravessa a ponte');
+  assert.strictEqual(spoken.soundSource, 'local_speech', 'o resultado guarda a fala do aparelho');
+
+  // Quem ativa (tela) e quem sincroniza (App) passam pela mesma queda e nunca desistem por falta de voz.
+  const appSource = fs.readFileSync(path.join(root, 'App.js'), 'utf8').replace(/\r\n/g, '\n');
+  const prepareNeural = appSource.slice(
+    appSource.indexOf('async function prepareNeuralAlarm('),
+    appSource.indexOf('function alarmSyncSignature(')
+  );
+  const contentSync = appSource.slice(
+    appSource.indexOf('function NativeAlarmContentSync()'),
+    appSource.indexOf('\nfunction WakeReminderSync()')
+  );
+  // Restaurar e trocar: `neuralAudio` só declarado e repassado como WAV (nenhuma guarda que desista sem voz).
+  assert.ok(
+    prepareNeural.includes('alarmVoiceOrDeviceSpeech(') &&
+      !prepareNeural.includes('ok: false') &&
+      (contentSync.match(/\bneuralAudio\b/g) || []).length === 4 &&
+      (contentSync.match(/audioBase64Wav: neuralAudio\.audioBase64Wav/g) || []).length === 2,
+    'sincronia do alarme desiste quando a voz da nuvem falha (precisa agendar com a fala do aparelho)'
+  );
+  // A troca de verdade: o efeito de conteúdo do NativeAlarmContentSync com a voz falhando.
+  const syncNative = {
+    ...deviceNative,
+    async getCapability() {
+      return {
+        supported: true,
+        authorization: 'authorized',
+        apiVersion: '2',
+        scheduledAlarmIds: [service.DEFAULT_AFFIRMATION_ALARM_ID],
+      };
+    },
+  };
+  const syncAlarm = service.createSerializedAlarmController(
+    service.createAffirmationAlarmAdapter({ platform: { OS: 'ios', Version: '26.0' }, getNativeModule: () => syncNative })
+  );
+  const hooks = [];
+  const effects = [];
+  let hookCursor = 0;
+  const fakeReact = {
+    useRef(initial) {
+      const index = hookCursor++;
+      hooks[index] = hooks[index] || { current: initial };
+      return hooks[index];
+    },
+    useState(initial) {
+      const index = hookCursor++;
+      hooks[index] = hooks[index] || { value: initial };
+      return [hooks[index].value, (next) => { hooks[index].value = next; }];
+    },
+    useEffect(factory) {
+      effects.push(factory);
+    },
+  };
+  const syncPatches = [];
+  const syncState = {
+    narration: { narratorId: 'aurora' },
+    desired: { id: 'm1:vision:Peace', text: 'Eu vivo um dia possível de Peace.', lang: 'pt' },
+    morningRitual: {
+      reminderEnabled: true,
+      reminderTime: '07:00',
+      weekdays: [1, 2, 3, 4, 5, 6, 7],
+      wakeAffirmationId: 'ritual:x',
+      wakeAffirmationText: 'Eu recebo a manhã.',
+      wakeAffirmationLang: 'pt',
+      wakeNarratorId: 'aurora',
+      wakeSoundSource: 'neural_wav',
+    },
+  };
+  const NativeAlarmContentSync = new Function(
+    'React', 'Platform', 'useApp', 'useNarration', 'alarmContentForState', 'alarmSyncSignature',
+    'prepareNeuralAlarm', 'replaceScheduledAffirmationAlarm', 'scheduleAffirmationAlarm',
+    'getAffirmationAlarmCapability', 'cancelAffirmationAlarm', 'DEFAULT_AFFIRMATION_ALARM_ID', 'AppState',
+    `${contentSync}\nreturn NativeAlarmContentSync;`
+  )(
+    fakeReact,
+    { OS: 'ios' },
+    () => ({ state: syncState, saveMorningRitualPreferences: (patch) => syncPatches.push(patch) }),
+    () => ({ preparePersonal: async () => ({ ok: false }) }),
+    (state) => state.desired,
+    (desired, ritual, narratorId) => JSON.stringify([desired.id, desired.text, desired.lang, ritual.reminderTime, narratorId]),
+    async () => ({
+      audioBase64Wav: await service.alarmVoiceOrDeviceSpeech(async () => {
+        throw new Error('offline');
+      }),
+    }),
+    syncAlarm.replaceScheduled,
+    syncAlarm.schedule,
+    syncAlarm.getCapability,
+    syncAlarm.cancel,
+    service.DEFAULT_AFFIRMATION_ALARM_ID,
+    { addEventListener: () => ({ remove() {} }) }
+  );
+  const schedulesBeforeSync = deviceCalls.filter(([name]) => name === 'schedule').length;
+  NativeAlarmContentSync();
+  effects[1]();
+  for (let tick = 0; tick < 10; tick += 1) await new Promise((resolve) => setImmediate(resolve));
+  const syncSchedules = deviceCalls.filter(([name]) => name === 'schedule').slice(schedulesBeforeSync);
+  assert.strictEqual(syncSchedules.length, 1, 'sincronia com a voz falhando precisa agendar mesmo assim');
+  assert.ok(!('audioBase64Wav' in syncSchedules[0][1]), 'sincronia sem voz agenda sem WAV');
+  assert.ok(
+    syncPatches.some(
+      (patch) =>
+        patch.wakeAffirmationId === 'm1:vision:Peace' &&
+        patch.wakeSoundSource === 'local_speech' &&
+        patch.alarmSyncError === false
+    ) && !syncPatches.some((patch) => patch.alarmSyncError === true),
+    `sincronia precisa guardar a fala do aparelho em vez de marcar erro (patches: ${JSON.stringify(syncPatches)})`
+  );
+  const screenSource = fs
+    .readFileSync(path.join(root, 'screens', 'AffirmationAlarmScreen.js'), 'utf8')
+    .replace(/\r\n/g, '\n');
+  const activation = screenSource.slice(
+    screenSource.indexOf('const activate = useCallback'),
+    screenSource.indexOf('const activateReminder = useCallback')
+  );
+  assert.ok(
+    activation.includes('await alarmVoiceOrDeviceSpeech(') &&
+      !activation.includes("setFeedback('voice_failed')") &&
+      (activation.match(/\baudioBase64Wav\b/g) || []).length === 2 &&
+      activation.indexOf('await alarmVoiceOrDeviceSpeech(') < activation.indexOf('await scheduleAffirmationAlarm('),
+    'ativar desiste quando a voz da nuvem falha (precisa agendar com a fala do aparelho)'
+  );
 
   const unconfirmedModule = { ...nativeModule, schedule: async () => undefined };
   const unconfirmed = service.createAffirmationAlarmAdapter({

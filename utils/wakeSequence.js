@@ -87,13 +87,15 @@ export const estimateListeningSeconds = (items) =>
 
 const phraseOf = (option) => (option ? { id: option.id, text: option.text, lang: option.lang } : null);
 
-// AlarmKit sound: the first affirmation of the sequence; without one (empty
-// sequence included), the Anchor Scene affirmation; with neither, no phrase.
+// AlarmKit sound: the first item of the sequence, of any kind (a vision or the
+// Anchor Scene comes cut by alarmAffirmationText at a sentence end, up to 280
+// characters); an empty sequence uses the Anchor Scene affirmation; with
+// neither, no phrase.
 export function firstPhraseForAlarm(items, state) {
   const phrases = new Map(personalAlarmContentForState(state).map((option) => [option.id, option]));
   const firstId = (Array.isArray(items) ? items : [])
     .map((item) => cleanId(item && item.id))
-    .find((id) => kindForId(id) === 'affirmation' && phrases.has(id));
+    .find((id) => phrases.has(id));
   const anchor = anchorManifestationForState(state);
   return phraseOf(firstId ? phrases.get(firstId) : anchor && phrases.get(`manifestation:${anchor.id}`));
 }

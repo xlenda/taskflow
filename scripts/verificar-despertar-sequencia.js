@@ -93,6 +93,20 @@ const withSequence = (sequence, ritualPatch = {}, state = baseState) => ({
   ...state,
   morningRitual: { ...state.morningRitual, ...ritualPatch, wakeSequence: sequence },
 });
+// Som de visão/Cena-Âncora: a história cortada no fim de frase, em até 280 caracteres.
+const assertStorySound = (phrase, id, story, message) => {
+  assert.strictEqual(phrase && phrase.id, id, message);
+  assert.ok(
+    phrase.text.length <= 280 &&
+      phrase.text.length >= 140 &&
+      story.startsWith(phrase.text) &&
+      /[.!?]$/.test(phrase.text),
+    `${message}: história precisa ser cortada no fim de frase em até 280 (veio ${phrase.text.length})`
+  );
+  assert.strictEqual(phrase.lang, 'pt', message);
+};
+const anchorStory = baseState.manifestations[0].story;
+const peaceStory = longStory('Eu vivo um dia possível de Peace.');
 
 // 1. Toda opção do despertador tem tipo pela origem (regra fechada no plano).
 const options = wakeSequenceOptionsForState(baseState, 'pt');
@@ -153,9 +167,10 @@ const dreamDeleted = withSequence(
 );
 const remaining = wakeSequenceItemsForState(dreamDeleted, 'pt');
 assert.deepStrictEqual(remaining.map((item) => item.id), ['anchor:m1'], 'sonho apagado continuou na sequência');
-assert.deepStrictEqual(
+assertStorySound(
   firstPhraseForAlarm(remaining, dreamDeleted),
-  { id: 'manifestation:m1', text: 'Eu sigo com presença.', lang: 'pt' },
+  'anchor:m1',
+  anchorStory,
   'alarme do iPhone não foi recalculado depois de apagar a frase'
 );
 
@@ -186,24 +201,36 @@ assert.ok(
   'letras por segundo duplicadas: o tempo estimado precisa importar a constante de utils/captionProgress.js'
 );
 
-// 7. Frase do AlarmKit: 1ª afirmação; senão a afirmação da Cena-Âncora; senão nada.
+// 7. Som do AlarmKit: o 1º item da sequência, de qualquer tipo (visão e Cena-Âncora cortadas no fim de frase em
+// até 280); sequência vazia usa a afirmação da Cena-Âncora; sem nada, nenhum som.
 const mixed = withSequence([
   { kind: 'anchor', id: 'anchor:m1' },
   { kind: 'vision', id: 'm1:vision:Love' },
   { kind: 'affirmation', id: 'ritual:x' },
   { kind: 'affirmation', id: 'custom' },
 ]);
-assert.deepStrictEqual(firstPhraseForAlarm(wakeSequenceItemsForState(mixed, 'pt'), mixed), {
-  id: 'ritual:x',
-  text: 'Eu recebo a manhã.',
-  lang: 'pt',
-});
-const anchorPhrase = { id: 'manifestation:m1', text: 'Eu sigo com presença.', lang: 'pt' };
-assert.deepStrictEqual(
-  firstPhraseForAlarm([{ kind: 'anchor', id: 'anchor:m1' }, { kind: 'vision', id: 'm1:vision:Peace' }], baseState),
-  anchorPhrase,
-  'sem afirmação, o alarme deve usar a afirmação da Cena-Âncora'
+assertStorySound(
+  firstPhraseForAlarm(wakeSequenceItemsForState(mixed, 'pt'), mixed),
+  'anchor:m1',
+  anchorStory,
+  'Cena-Âncora no topo da sequência precisa ser o som do alarme'
 );
+const visionFirst = withSequence([
+  { kind: 'vision', id: 'm1:vision:Peace' },
+  { kind: 'affirmation', id: 'ritual:x' },
+]);
+assertStorySound(
+  firstPhraseForAlarm(wakeSequenceItemsForState(visionFirst, 'pt'), visionFirst),
+  'm1:vision:Peace',
+  peaceStory,
+  'visão no topo da sequência precisa ser o som do alarme'
+);
+assert.deepStrictEqual(
+  firstPhraseForAlarm([{ kind: 'affirmation', id: 'ritual:x' }, { kind: 'vision', id: 'm1:vision:Peace' }], baseState),
+  { id: 'ritual:x', text: 'Eu recebo a manhã.', lang: 'pt' },
+  'afirmação no topo continua sendo o som'
+);
+const anchorPhrase = { id: 'manifestation:m1', text: 'Eu sigo com presença.', lang: 'pt' };
 assert.deepStrictEqual(firstPhraseForAlarm([], baseState), anchorPhrase, 'sequência vazia usa a afirmação da Cena-Âncora');
 // Sem Cena-Âncora e sem afirmação na sequência não há frase: o alarme fica desligado.
 const noAnchorState = {
@@ -260,9 +287,12 @@ assert.deepStrictEqual(offRitual.wakeSequence, [
   { kind: 'vision', id: 'm1:vision:Peace' },
   { kind: 'affirmation', id: 'm1:affirmation:Love' },
 ]);
-assert.strictEqual(offRitual.wakeAffirmationId, 'm1:affirmation:Love');
-assert.strictEqual(offRitual.wakeAffirmationText, 'Eu cultivo Love no próximo passo.');
-assert.strictEqual(offRitual.wakeAffirmationLang, 'pt');
+assertStorySound(
+  { id: offRitual.wakeAffirmationId, text: offRitual.wakeAffirmationText, lang: offRitual.wakeAffirmationLang },
+  'm1:vision:Peace',
+  peaceStory,
+  'salvar [visão, afirmação] precisa apontar o som para a visão'
+);
 const activeState = withSequence([{ kind: 'affirmation', id: 'ritual:x' }], {
   reminderEnabled: true,
   wakeAffirmationId: 'ritual:x',
@@ -368,12 +398,12 @@ for (const legacyId of ['anchor:m1', 'm1:vision:Peace']) {
     `${legacyId}: abrir a tela trocou o som do alarme`
   );
   assert.strictEqual(pendingAlarmSound(loaded, playing), null, `${legacyId}: abrir a tela anunciou troca de som`);
-  // 1ª edição: a frase passa a vir da sequência e a troca de som é anunciada.
+  // 1ª edição (um item novo no topo): a frase passa a vir da sequência e a troca de som é anunciada.
   const edited = {
     ...loaded,
     morningRitual: ritualWithWakeSequence(loaded, [
-      ...loaded.morningRitual.wakeSequence,
       { kind: 'affirmation', id: 'm1:affirmation:Love' },
+      ...loaded.morningRitual.wakeSequence,
     ]),
   };
   assert.strictEqual(edited.morningRitual.wakeAffirmationId, 'm1:affirmation:Love');
@@ -537,6 +567,14 @@ assert.ok(
 // Android: ao abrir e a cada volta para a frente, com o lembrete ligado e a sequência com itens, os lembretes que
 // sumiram (backup restaurado, reinstalação, force-stop) ou que não batem com horário, dias e idioma são refeitos —
 // sem pedir permissão. Desligado, nada é refeito e os órfãos saem como antes.
+// iPhone abaixo do iOS 26 não tem AlarmKit: a sincronia montada vem do modo da versão (alarme ou lembrete), não da
+// plataforma — senão ele fica sem despertador nenhum.
+assert.ok(
+  app.includes("{wakeModeForPlatform(Platform) === 'alarm' ? <NativeAlarmContentSync /> : null}") &&
+    app.includes("{wakeModeForPlatform(Platform) === 'reminder' ? <WakeReminderSync /> : null}") &&
+    !/RELEASE_FEATURES\.affirmationAlarm \? (?:<NativeAlarmContentSync|null : <WakeReminderSync)/.test(app),
+  'App: NativeAlarmContentSync só no modo alarme e WakeReminderSync no modo lembrete (iOS < 26 e Android)'
+);
 const wakeSync = app.slice(app.indexOf('function WakeReminderSync()'), app.indexOf('function HomeStackNav()'));
 assert.ok(
   wakeSync.includes('if (loaded && (!enabled || !hasSequence)) void cancelWakeReminders();') &&

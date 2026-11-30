@@ -94,10 +94,12 @@ import {
 } from './utils/navigationPathSafety';
 import {
   DEFAULT_AFFIRMATION_ALARM_ID,
+  alarmVoiceOrDeviceSpeech,
   cancelAffirmationAlarm,
   getAffirmationAlarmCapability,
   replaceScheduledAffirmationAlarm,
   scheduleAffirmationAlarm,
+  wakeModeForPlatform,
 } from './services/affirmationAlarm';
 
 // O Google Tradutor do Chrome reescreve os nós de texto do DOM e quebra o React
@@ -267,24 +269,22 @@ function alarmTextWithoutSavedNames(text, state, lang) {
   return redactThirdPartyNames(text, thirdPartyNames(profile), lang);
 }
 
+// Without consent or when the cloud voice fails, audioBase64Wav is undefined and
+// the alarm is scheduled with the device speaking the phrase ('local_speech').
 async function prepareNeuralAlarm({ preparePersonal, state, desired, narratorId }) {
-  if (!hasSavedNarrationConsent(state) || !desired || !narratorId) {
-    return { ok: false, error: 'cloud_consent_required' };
-  }
-  const prepared = await preparePersonal({
-    text: alarmTextWithoutSavedNames(desired.text, state, desired.lang),
-    narratorId,
-    lang: desired.lang,
-    cloudConsent: true,
-    cloudConsentVersion: CLOUD_CONSENT_VERSION,
-    adultConfirmed: true,
+  const audioBase64Wav = await alarmVoiceOrDeviceSpeech(async () => {
+    if (!hasSavedNarrationConsent(state) || !desired || !narratorId) return null;
+    const prepared = await preparePersonal({
+      text: alarmTextWithoutSavedNames(desired.text, state, desired.lang),
+      narratorId,
+      lang: desired.lang,
+      cloudConsent: true,
+      cloudConsentVersion: CLOUD_CONSENT_VERSION,
+      adultConfirmed: true,
+    });
+    return prepared?.ok ? wavBytesToBase64(prepared.bytes) : null;
   });
-  if (!prepared?.ok) return prepared || { ok: false, error: 'audio_generation_failed' };
-  try {
-    return { ok: true, audioBase64Wav: wavBytesToBase64(prepared.bytes) };
-  } catch (_error) {
-    return { ok: false, error: 'invalid_wav_bytes' };
-  }
+  return { audioBase64Wav };
 }
 
 function alarmSyncSignature(desired, ritual, narratorId) {
@@ -358,11 +358,6 @@ function NativeAlarmContentSync() {
               )
             : '';
           if (currentRestoreSignature !== restoreSignature) return;
-          if (!neuralAudio.ok) {
-            failedDesiredRef.current = restoreSignature;
-            saveMorningRitualPreferences({ alarmSyncError: true });
-            return;
-          }
           const restored = await scheduleAffirmationAlarm({
             time: latestRitual && latestRitual.reminderTime,
             weekdays: latestRitual && latestRitual.weekdays,
@@ -488,11 +483,6 @@ function NativeAlarmContentSync() {
     void prepareNeuralAlarm({ preparePersonal, state, desired, narratorId })
       .then((neuralAudio) => {
         if (latestDesiredRef.current !== signature) return null;
-        if (!neuralAudio.ok) {
-          failedDesiredRef.current = signature;
-          saveMorningRitualPreferences({ alarmSyncError: true });
-          return null;
-        }
         return replaceScheduledAffirmationAlarm({
           time: ritual.reminderTime,
           weekdays: ritual.weekdays,
@@ -583,7 +573,7 @@ function NativeAlarmContentSync() {
   return null;
 }
 
-// Android has no AlarmKit: its wake-up is ordinary reminders. Whatever turns
+// Without AlarmKit (Android, iOS < 26) the wake-up is ordinary reminders. Whatever turns
 // reminderEnabled off (the off button, reset, backup import, deleted content)
 // leaves none behind, and each launch while off (or with nothing left to hear)
 // sweeps orphans. While on (with something to hear), each launch and each return to the foreground re-creates
@@ -1007,8 +997,8 @@ export default function App() {
           <AppProvider>
             <NarrationProvider>
               <PersistedTheme />
-              {RELEASE_FEATURES.affirmationAlarm ? <NativeAlarmContentSync /> : null}
-              {RELEASE_FEATURES.affirmationAlarm ? null : <WakeReminderSync />}
+              {wakeModeForPlatform(Platform) === 'alarm' ? <NativeAlarmContentSync /> : null}
+              {wakeModeForPlatform(Platform) === 'reminder' ? <WakeReminderSync /> : null}
               <StatusBar style="dark" />
               <View testID="celeste-application-layout" style={styles.applicationLayout}>
                 <View testID="celeste-navigation-frame" style={styles.navigationFrame}>
