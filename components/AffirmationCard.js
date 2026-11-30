@@ -95,7 +95,16 @@ export default function AffirmationCard({
         </View>
       </View>
 
-      <Text {...quiet} style={[styles.text, visual && styles.visualText, { color: foreground }, quiet && styles.quiet]}>
+      <Text
+        {...quiet}
+        style={[
+          styles.text,
+          affirmation.text.length > 160 && styles.longText,
+          visual && styles.visualText,
+          { color: foreground },
+          quiet && styles.quiet,
+        ]}
+      >
         {affirmation.text}
       </Text>
 
@@ -207,6 +216,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingVertical: 20,
   },
+  // 1.0.3: affirmations reach 300 characters; the long ones use a smaller size so the card stays on one screen
+  longText: { fontSize: 18, lineHeight: 28 },
   visualText: {
     textShadowColor: 'rgba(0,0,0,0.44)',
     textShadowOffset: { width: 0, height: 1 },

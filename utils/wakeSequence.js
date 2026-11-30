@@ -119,16 +119,20 @@ export function pendingAlarmSound(state, phrase) {
     : null;
 }
 
+// Adds to the end; with `top`, to the first place (the alarm sound), and an item already in the sequence moves up.
 export function appendToWakeSequence(state, entry) {
-  const { kind, id } = entry || {};
+  const { kind, id, top } = entry || {};
   const target = cleanId(id);
   const validIds = alarmIds(state);
   if (!validIds.has(target) || kindForId(target) !== kind) return { ok: false, reason: 'unknown' };
   const ritual = state && state.morningRitual;
   const sequence = normalizeWakeSequence(ritual && ritual.wakeSequence, { validIds });
-  if (sequence.some((item) => item.id === target)) return { ok: false, reason: 'duplicate' };
-  if (sequence.length >= WAKE_SEQUENCE_MAX) return { ok: false, reason: 'full' };
-  return { ok: true, sequence: [...sequence, { kind, id: target }] };
+  const at = sequence.findIndex((item) => item.id === target);
+  if (top === true ? at === 0 : at >= 0) return { ok: false, reason: 'duplicate' };
+  const rest = sequence.filter((item) => item.id !== target);
+  if (rest.length >= WAKE_SEQUENCE_MAX) return { ok: false, reason: 'full' };
+  const item = { kind, id: target };
+  return { ok: true, sequence: top === true ? [item, ...rest] : [...rest, item] };
 }
 
 // Without AlarmKit (Android) the reminder only opens the sequence: deleted

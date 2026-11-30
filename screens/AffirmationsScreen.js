@@ -24,6 +24,7 @@ import { personalJourneyItemsForState } from '../utils/personalJourney';
 import { captionProgressFromNarration } from '../utils/captionProgress';
 
 import AddToWakeButton from '../components/AddToWakeButton';
+import CelesteWritesButton from '../components/CelesteWritesButton';
 import AffirmationCard from '../components/AffirmationCard';
 import SectionHeading from '../components/SectionHeading';
 import PrimaryButton from '../components/PrimaryButton';
@@ -518,6 +519,16 @@ export default function AffirmationsScreen() {
                 {t(S.privateAudioUnavailable)}
               </Text>
             ) : null}
+            {/* ⏰ logo abaixo de Ouvir: um toque põe esta afirmação no topo do despertar (é o som do alarme) */}
+            <AddToWakeButton
+              testID="affirmation-add-to-wake"
+              kind="affirmation"
+              id={current.id}
+              campaign="afirmacao"
+              top
+              accent={meta.accent}
+              style={{ marginTop: 12 }}
+            />
           </>
         ) : (
           <EmptyState
@@ -580,14 +591,7 @@ export default function AffirmationsScreen() {
               onPress={openShare}
               style={{ marginTop: 12 }}
             />
-
-            <AddToWakeButton
-              kind="affirmation"
-              id={current.id}
-              campaign="afirmacao"
-              accent={meta.accent}
-              style={{ marginTop: 12 }}
-            />
+            <CelesteWritesButton accent={meta.accent} style={{ marginTop: 4 }} />
           </>
         ) : null}
 

@@ -20,10 +20,11 @@ import { useT } from '../utils/useT';
 import { accentAt, alpha } from '../utils/colors';
 import { usePersonalNarration } from '../utils/usePersonalNarration';
 import { useCloudMediaConsent } from '../utils/useCloudMediaConsent';
-import { personalJourneyItemsForState } from '../utils/personalJourney';
+import { personalJourneyItemsForState, stripFutureFrame } from '../utils/personalJourney';
 
 import AddToWakeButton from '../components/AddToWakeButton';
 import AiContentReportAction from '../components/AiContentReportAction';
+import CelesteWritesButton from '../components/CelesteWritesButton';
 import GradientCover from '../components/GradientCover';
 import PrimaryButton from '../components/PrimaryButton';
 import SectionHeading from '../components/SectionHeading';
@@ -35,6 +36,7 @@ const PLAYBACK_PREFIX = 'visions:';
 const S = {
   title: { en: 'Visions', pt: 'Visões' },
   subtitle: { en: 'Meet your future self', pt: 'Encontre quem você está se tornando' },
+  honesty: { en: 'Visions are possibilities, not predictions.', pt: 'Visões são possibilidades, não previsões.' },
   leadA: { en: 'Swipe to the vision you want to ', pt: 'Deslize até a visão em que você quer ' },
   leadB: { en: 'step into…', pt: 'entrar…' },
   personalNarration: { en: 'Your personal narration', pt: 'Sua narração pessoal' },
@@ -87,6 +89,10 @@ const MONTHS = {
   en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
   pt: ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'],
 };
+
+// The card shows the first sentence, without the fixed opening the old texts carry.
+const cardCaption = (story, lang) =>
+  ((text) => (text.match(/^.*?[.!?…](?:\s|$)/)?.[0] || text).trim())(stripFutureFrame(story, lang));
 
 function dateLabel(iso, lang) {
   const d = new Date(`${iso}T00:00:00`);
@@ -173,7 +179,7 @@ export default function VisionsScreen() {
   const allVisions = useMemo(
     () => personalJourneyItemsForState(state, 'vision', lang).map((vision) => ({
       ...vision,
-      caption: (vision.story.match(/^.*?[.!?…](?:\s|$)/)?.[0] || vision.story).trim(),
+      caption: cardCaption(vision.story, vision.lang),
     })),
     [state, lang]
   );
@@ -306,7 +312,7 @@ export default function VisionsScreen() {
     handledCompletionRef.current = null;
     attemptedPlaybackRef.current = playbackId;
     const result = await playPersonal({
-      text: vision.story,
+      text: stripFutureFrame(vision.story, vision.lang),
       lang: vision.lang,
       playbackId,
     });
@@ -324,6 +330,9 @@ export default function VisionsScreen() {
   return (
     <Screen>
       <Header title={t(S.title)} subtitle={t(S.subtitle)} />
+      <Text testID="visions-honesty" style={[styles.honesty, { color: th.textMuted }]}>
+        {t(S.honesty)}
+      </Text>
       <ScrollView
         style={styles.pageScroll}
         showsVerticalScrollIndicator={false}
@@ -438,7 +447,8 @@ export default function VisionsScreen() {
                         style={styles.slideBody}
                       >
                         <Text
-                          numberOfLines={6}
+                          testID="vision-card-caption"
+                          numberOfLines={2}
                           style={[styles.caption, { fontFamily: th.typeFamilies?.serif }]}
                         >
                           {vision.caption}
@@ -485,7 +495,7 @@ export default function VisionsScreen() {
                           accessible={false}
                           style={styles.slideMeta}
                         >
-                          <Text numberOfLines={1} style={styles.slideTitle}>
+                          <Text numberOfLines={2} style={styles.slideTitle}>
                             {vision.title}
                           </Text>
                           <Text style={styles.slideDur}>
@@ -558,6 +568,7 @@ export default function VisionsScreen() {
               kind="vision"
               id={visibleVision.id}
               campaign="visao"
+              top
               accent={visibleVision.accent}
               style={styles.wakeButton}
             />
@@ -579,6 +590,7 @@ export default function VisionsScreen() {
               }
               style={styles.shareButton}
             />
+            <CelesteWritesButton accent={visibleVision.accent} style={styles.shareButton} />
             {/* a história gerada da visão em foco (a que o ▶ do card toca) pode ser denunciada, como no player */}
             <AiContentReportAction
               contentType="vision"
@@ -715,6 +727,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   categoryFilterText: { fontSize: 13, lineHeight: 18, fontWeight: '700', letterSpacing: 0 },
+  honesty: { fontSize: 12.5, lineHeight: 18, letterSpacing: 0, marginTop: -8, marginBottom: 12 },
   lead: { fontSize: 16, lineHeight: 24, textAlign: 'center', marginBottom: 20, marginTop: 4 },
   leadItalic: { fontStyle: 'italic', fontWeight: '600' },
   carousel: { paddingRight: 16, paddingBottom: 4 },

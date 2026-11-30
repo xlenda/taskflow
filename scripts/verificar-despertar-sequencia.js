@@ -530,10 +530,10 @@ assert.ok(
 );
 assert.ok(!alarmScreen.includes('preselectId'), 'pré-seleção antiga ainda ativa');
 assert.ok(
-  addButton.includes('testID={`add-to-wake-${campaign}`}') &&
+  addButton.includes("testID={testID || `add-to-wake-${campaign}`}") &&
     addButton.includes("{ pt: 'Adicionado ao seu despertar.', en: 'Added to your wake-up.' }") &&
     addButton.includes('accessibilityLiveRegion="polite"') &&
-    addButton.includes('appendToWakeSequence(state, { kind, id })'),
+    addButton.includes("appendToWakeSequence(state, entry)"),
   'atalho precisa acrescentar, confirmar e se esconder quando o conteúdo não existe'
 );
 for (const [file, campaign] of [

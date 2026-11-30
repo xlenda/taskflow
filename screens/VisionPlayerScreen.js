@@ -22,9 +22,10 @@ import { useT } from '../utils/useT';
 import { usePersonalNarration } from '../utils/usePersonalNarration';
 import { useCloudMediaConsent } from '../utils/useCloudMediaConsent';
 import { accentAt, alpha } from '../utils/colors';
-import { personalJourneyItemsForState } from '../utils/personalJourney';
+import { personalJourneyItemsForState, stripFutureFrame } from '../utils/personalJourney';
 import { captionProgressFromNarration } from '../utils/captionProgress';
 
+import AddToWakeButton from '../components/AddToWakeButton';
 import CoverScene from '../components/CoverScene';
 import GradientCover from '../components/GradientCover';
 import PrimaryButton from '../components/PrimaryButton';
@@ -284,7 +285,9 @@ function PersonalVisionPlayer({
   const color = accentAt(th, vision.accent);
   const isSaved = state.savedVisions.includes(vision.id);
   const catLabel = CAT[vision.category] ? t(CAT[vision.category]) : String(vision.category || '');
-  const lines = useMemo(() => splitNarration(vision.story), [vision.story]);
+  // old texts open with a fixed frame: the player shows and narrates the story without it (the edit box keeps it)
+  const story = useMemo(() => stripFutureFrame(vision.story, vision.lang), [vision.story, vision.lang]);
+  const lines = useMemo(() => splitNarration(story), [story]);
   const total = lines.length;
   const timeline = useMemo(() => buildNarrationTimeline(lines), [lines]);
   const secondaryStartIndex = useMemo(() => {
@@ -318,6 +321,8 @@ function PersonalVisionPlayer({
 
   const safeIdx = Math.min(Math.max(idx, 0), Math.max(0, total - 1));
   const caption = lines[safeIdx] || vision.title;
+  // 1.0.3: long stories bring long sentences; a smaller size keeps the whole sentence on the stage
+  const longCaption = caption.length > 130;
   const captionOpacity = useRef(new Animated.Value(1)).current;
   const captionTranslateY = useRef(new Animated.Value(0)).current;
   const animatedCaptionIndexRef = useRef(safeIdx);
@@ -817,10 +822,11 @@ function PersonalVisionPlayer({
               <Animated.Text
                 testID="vision-player-caption"
                 accessibilityLiveRegion="polite"
-                numberOfLines={compact ? 5 : 7}
+                numberOfLines={longCaption ? (compact ? 7 : 9) : compact ? 5 : 7}
                 style={[
                   styles.caption,
                   compact && styles.captionCompact,
+                  longCaption && (compact ? styles.captionCompactLong : styles.captionCompact),
                   {
                     fontFamily: th.typeFamilies?.serif,
                     opacity: captionOpacity,
@@ -936,6 +942,17 @@ function PersonalVisionPlayer({
             ) : null}
           </>
         ) : null}
+
+        {/* um toque põe esta visão no topo do despertar: ela passa a ser o som do alarme */}
+        <AddToWakeButton
+          testID="vision-add-to-wake"
+          kind="vision"
+          id={vision.id}
+          campaign="visao"
+          top
+          accent={vision.accent}
+          style={styles.wakeButton}
+        />
 
         {failed ? (
           <View style={[styles.noteBox, { backgroundColor: alpha(color, 0.1) }]}>
@@ -1120,6 +1137,7 @@ const styles = StyleSheet.create({
     textShadowRadius: 12,
   },
   captionCompact: { fontSize: 21, lineHeight: 29 },
+  captionCompactLong: { fontSize: 16, lineHeight: 22 },
   visualStatusRow: {
     minHeight: 48,
     flexDirection: 'row',
@@ -1190,5 +1208,6 @@ const styles = StyleSheet.create({
   nextTitle: { fontSize: 15, lineHeight: 21, fontWeight: '700', marginTop: 3 },
   finishButton: { marginTop: 22 },
   shareButton: { marginTop: 16 },
+  wakeButton: { marginTop: 20 },
   bottomSpace: { height: 40 },
 });
