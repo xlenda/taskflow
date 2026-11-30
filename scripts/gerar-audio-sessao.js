@@ -1,4 +1,6 @@
-// Gera o audio embutido da sessao de 7 minutos (guia + falas da Jornada da semana): 6 narradores x pt/en x 62 clipes.
+// Gera o audio embutido da sessao de 7 minutos: 6 narradores x pt/en x (62 clipes de guia/Jornada + 18 da biblioteca b_*).
+// Sem `--lote` so o que ja existia (744 clipes); `--lote biblioteca` so os 216 clipes b_* (SESSION_LIBRARY, lote 1);
+// `--so <chave,chave>` limita ainda mais (ex.: amostra `atlas/pt/b_abertura_1`).
 // `--dry-run`: sem rede, imprime os caracteres e `total: <N>` (so o que falta ou mudou).
 // Gerar: ELEVENLABS_API_KEY no ambiente e `--confirm-chars <N>` igual ao total do --dry-run (custa dinheiro).
 // Retomada: cada MP3 so entra no lugar depois do seu sidecar (assets/audio/sessao-pendente/<clipe>.json, pasta que o
@@ -8,7 +10,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const Module = require('module');
 const path = require('path');
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 
 const root = path.join(__dirname, '..');
 // so o teste de retomada (verificar-audio-sessao.js --retomada) troca a pasta de saida
@@ -49,8 +51,8 @@ function load(relative) {
 
 const sha256 = (text) => crypto.createHash('sha256').update(text, 'utf8').digest('hex');
 
-// [{ key: '<narrador>/<lang>/<clipe>', narratorId, lang, clipId, text }] - 744 itens
-function expectedClips() {
+// [{ key: '<narrador>/<lang>/<clipe>', narratorId, lang, clipId, text }] - 744 itens (960 com a biblioteca)
+function expectedClips(withLibrary = true) {
   const { SESSION_GUIDE, SESSION_GUIDE_CLIPS } = load('constants/sessionGuide.js');
   const { WEEKLY_JOURNEYS } = load('constants/weeklyJourneys.js');
   const { journeyClipId } = load('utils/weeklyJourney.js');
@@ -58,6 +60,12 @@ function expectedClips() {
   const texts = SESSION_GUIDE_CLIPS.map((clip) => [clip, SESSION_GUIDE[clip]]);
   for (const theme of WEEKLY_JOURNEYS) {
     theme.days.forEach((day, index) => texts.push([journeyClipId(theme.id, index), day.line]));
+  }
+  if (withLibrary) {
+    const { SESSION_LIBRARY, libraryClipId } = load('constants/sessionLibrary.js');
+    for (const [segment, variants] of Object.entries(SESSION_LIBRARY)) {
+      variants.forEach((variant, index) => texts.push([libraryClipId(segment, index), variant]));
+    }
   }
   const out = [];
   for (const { id: narratorId } of NARRATORS) {
@@ -102,6 +110,14 @@ const isMp3 = (buf) =>
 
 const fileOf = (key) => path.join(AUDIO_DIR, ...key.split('/')) + '.mp3';
 const sidecarOf = (key) => path.join(PENDING_DIR, ...key.split('/')) + '.json';
+// duracao em segundos (ffprobe); a mola da sessao (Tarefa 5) usa
+function secondsOf(file) {
+  const run = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' });
+  const seconds = Number((run.stdout || '').trim());
+  if (run.status !== 0 || !(seconds > 0)) throw new Error(`ffprobe sem duracao em ${file}`);
+  return Math.round(seconds * 100) / 100;
+}
+const isLibrary = (clip) => clip.clipId.startsWith('b_');
 const sizeOf = (file) => (fs.existsSync(file) ? fs.statSync(file).size : -1);
 
 function readSidecar(key) {
@@ -132,6 +148,7 @@ function reconcile(clips, manifest, model) {
       sidecar && sidecar.model === model && sidecar.format === FORMAT && sidecar.bytes === size && isMp3(fs.readFileSync(fileOf(key)));
     if (adoptable) {
       entries[key] = { textSha256: sidecar.textSha256, chars: sidecar.chars, bytes: sidecar.bytes };
+      if (sidecar.seconds) entries[key].seconds = sidecar.seconds;
       adopted.push(key);
       continue;
     }
@@ -215,6 +232,7 @@ function save(clip, mp3, model, entries) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.mkdirSync(path.dirname(sidecar), { recursive: true });
   fs.writeFileSync(`${file}.tmp`, mp3);
+  if (isLibrary(clip)) entry.seconds = secondsOf(`${file}.tmp`);
   writeAtomic(sidecar, JSON.stringify({ ...entry, model, format: FORMAT }) + '\n');
   fs.renameSync(`${file}.tmp`, file);
   entries[clip.key] = entry;
@@ -234,6 +252,11 @@ async function generate(todo, entries, api, model) {
   // tudo validado e o ffmpeg testado ANTES do primeiro pedido pago
   const inputs = new Map();
   for (const clip of todo) {
+    // a biblioteca passa de 800 caracteres (teto do pedido da cliente em api/gerar-audio.js): entrada montada direto
+    if (isLibrary(clip)) {
+      inputs.set(clip.key, { mode: 'personal', text: clip.text, lang: clip.lang, narratorId: clip.narratorId });
+      continue;
+    }
     const checked = api.validateInput({
       mode: 'personal',
       text: clip.text,
@@ -289,7 +312,13 @@ async function main(args = process.argv.slice(2), api = load('api/gerar-audio.js
   const clips = expectedClips();
   const model = api.configuredModel();
   const { entries, adopted, stale } = reconcile(clips, readManifest(), model);
-  const todo = pending(clips, entries);
+  const lote = args.includes('--lote') ? args[args.indexOf('--lote') + 1] : '';
+  if (lote && lote !== 'biblioteca') throw new Error(`--lote desconhecido: ${lote} (so biblioteca)`);
+  const only = args.includes('--so') ? String(args[args.indexOf('--so') + 1]).split(',') : null;
+  if (only && only.some((key) => !clips.some((clip) => clip.key === key))) throw new Error('--so com chave inexistente');
+  const todo = pending(clips, entries).filter(
+    (clip) => (lote ? isLibrary(clip) : !isLibrary(clip)) && (!only || only.includes(clip.key))
+  );
   const total = todo.reduce((sum, clip) => sum + clip.text.length, 0);
 
   const perGroup = {};
@@ -323,6 +352,7 @@ module.exports = {
   load,
   sha256,
   expectedClips,
+  secondsOf,
   fileOf,
   sidecarOf,
   preflightFfmpeg,

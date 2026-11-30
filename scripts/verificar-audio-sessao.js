@@ -4,9 +4,14 @@
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { sha256, expectedClips, AUDIO_DIR, PENDING_DIR, MANIFEST, MAP_FILE, FORMAT } = require('./gerar-audio-sessao');
+const { sha256, expectedClips, secondsOf, AUDIO_DIR, PENDING_DIR, MANIFEST, MAP_FILE, FORMAT } = require('./gerar-audio-sessao');
 
-const MAX_BYTES = 28_000_000;
+// --sem-biblioteca: so o desenvolvimento antes da Tarefa 4 (744 clipes); a release roda sem a opcao (960 = 744 + 216 b_*)
+const SEM_BIBLIOTECA = process.argv.includes('--sem-biblioteca');
+const EXPECTED_CLIPS = SEM_BIBLIOTECA ? 744 : 960;
+const MAX_BYTES = 70_000_000;
+const MAX_LIBRARY_DRY_CHARS = 73_800;
+const TRACKS = ['aurora.mp3', 'mare.mp3'];
 const MAX_DRY_CHARS = 59_160;
 const NAME = /^[a-z0-9_]+\.mp3$/;
 const problems = [];
@@ -33,8 +38,15 @@ function estrutura() {
   }
   const source = fs.readFileSync(MAP_FILE, 'utf8');
   if (!/export function sessionClipModule\(/.test(source)) fail('mapa sem sessionClipModule');
-  const clips = expectedClips();
-  if (clips.length !== 744) fail(`esperava 744 clipes (6 x 2 x 62), achei ${clips.length}`);
+  const clips = expectedClips(!SEM_BIBLIOTECA);
+  if (clips.length !== EXPECTED_CLIPS) {
+    fail(`esperava ${EXPECTED_CLIPS} clipes (6 x 2 x ${EXPECTED_CLIPS / 12}), achei ${clips.length}`);
+  }
+  if (!SEM_BIBLIOTECA) {
+    const j = clips.filter((clip) => clip.clipId.startsWith('j_')).length;
+    const b = clips.filter((clip) => clip.clipId.startsWith('b_')).length;
+    if (j !== 672 || b !== 216) fail(`esperava 672 j_* e 216 b_*, achei ${j} e ${b}`);
+  }
 
   const run = (key, ...args) =>
     spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: { ...process.env, ELEVENLABS_API_KEY: key } });
@@ -42,6 +54,12 @@ function estrutura() {
   const total = Number((/^total: (\d+)$/m.exec(dry.stdout || '') || [])[1]);
   if (dry.status !== 0 || !Number.isFinite(total)) fail('--dry-run nao imprimiu total');
   else if (total > MAX_DRY_CHARS) fail(`dry-run soma ${total} (> ${MAX_DRY_CHARS})`);
+  if (!SEM_BIBLIOTECA) {
+    const lib = run('', '--lote', 'biblioteca', '--dry-run');
+    const libTotal = Number((/^total: (\d+)$/m.exec(lib.stdout || '') || [])[1]);
+    if (lib.status !== 0 || !Number.isFinite(libTotal)) fail('--lote biblioteca --dry-run nao imprimiu total');
+    else if (libTotal > MAX_LIBRARY_DRY_CHARS) fail(`dry-run da biblioteca soma ${libTotal} (> ${MAX_LIBRARY_DRY_CHARS})`);
+  }
   // sem chave, ou com chave e --confirm-chars errado, nao gera (e nao chama a rede)
   if (total > 0) {
     if (run('').status === 0) fail('sem chave o script nao parou');
@@ -117,6 +135,21 @@ function completo() {
   for (const clip of clips) {
     const entry = entries[clip.key];
     if (entry && entry.textSha256 !== sha256(clip.text)) fail(`texto mudou depois do audio: ${clip.key}`);
+    if (clip.clipId.startsWith('b_') && files.has(clip.key)) {
+      // duracao lida do arquivo (ffprobe) e igual a do manifesto: a mola da sessao confia nela
+      let real = 0;
+      try {
+        real = secondsOf(files.get(clip.key));
+      } catch (error) {
+        fail(error.message);
+      }
+      if (!entry || !(entry.seconds > 0)) fail(`seconds ausente ou zero no manifesto: ${clip.key}`);
+      else if (real > 0 && Math.abs(entry.seconds - real) > 0.1) fail(`seconds do manifesto (${entry.seconds}) difere do arquivo (${real}): ${clip.key}`);
+    }
+  }
+  for (const track of TRACKS) {
+    const file = path.join(__dirname, '..', 'assets', 'audio', 'trilha', track);
+    if (!fs.existsSync(file) || fs.statSync(file).size < 1000) fail(`falta a trilha assets/audio/trilha/${track}`);
   }
   if (bytes > MAX_BYTES) fail(`soma dos MP3 ${bytes} > ${MAX_BYTES}`);
   // nada alem dos MP3 e do manifesto na pasta do mapa; sidecar sobrando = geracao que caiu e ainda nao foi adotada

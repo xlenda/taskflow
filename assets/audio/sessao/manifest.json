@@ -7,6 +7,114 @@
       "chars": 59,
       "bytes": 21789
     },
+    "atlas/en/b_abertura_1": {
+      "textSha256": "be37577da73557a0ab41ef931f318b2e2ed4552693990bfa4283314b104544f8",
+      "chars": 598,
+      "bytes": 243981,
+      "seconds": 40.66
+    },
+    "atlas/en/b_abertura_2": {
+      "textSha256": "602a662c2f22d83bb9621a056434a28cc11a3f1c44260a260ff92e0add88ee93",
+      "chars": 548,
+      "bytes": 227565,
+      "seconds": 37.92
+    },
+    "atlas/en/b_abertura_3": {
+      "textSha256": "19a78ffd6d01880eac33d6214736c41032bf12a983209cee412147b3ab70a9b5",
+      "chars": 529,
+      "bytes": 228861,
+      "seconds": 38.14
+    },
+    "atlas/en/b_encerramento_1": {
+      "textSha256": "5b0c70cfc42bcdcc0abc5fc85005dd7b68a4fae619373c8922069ec74763f798",
+      "chars": 283,
+      "bytes": 109629,
+      "seconds": 18.26
+    },
+    "atlas/en/b_encerramento_2": {
+      "textSha256": "92e4a68fce76939da4957edb3dd8737dfcab837ca4a02441d12ae4e21f7dc30e",
+      "chars": 262,
+      "bytes": 117117,
+      "seconds": 19.51
+    },
+    "atlas/en/b_encerramento_3": {
+      "textSha256": "0faf68a34890a26aa928f449121ad8ecaa1eadfa04556e457786f1cdf14479b2",
+      "chars": 290,
+      "bytes": 133821,
+      "seconds": 22.3
+    },
+    "atlas/en/b_ponte_afirmacoes_1": {
+      "textSha256": "bb40eac372135e99940e3cb54cc39bbdc1113b2dce44128770d82c56f86f18cb",
+      "chars": 57,
+      "bytes": 24669,
+      "seconds": 4.1
+    },
+    "atlas/en/b_ponte_afirmacoes_2": {
+      "textSha256": "841aa693b2dc16aafdfada0a2bd4c327d681b57d6a8e218fef9e619d96135e4b",
+      "chars": 55,
+      "bytes": 22365,
+      "seconds": 3.72
+    },
+    "atlas/en/b_ponte_cena_1": {
+      "textSha256": "355891214edd212b2450eae2357aedc6c0461d2ac31bcd576f67e14d21eaf79e",
+      "chars": 41,
+      "bytes": 17181,
+      "seconds": 2.86
+    },
+    "atlas/en/b_ponte_cena_2": {
+      "textSha256": "62161e28a16c7abc09ea73e698690b1fbe325c760956b8a9ccae72837c539f29",
+      "chars": 51,
+      "bytes": 20205,
+      "seconds": 3.36
+    },
+    "atlas/en/b_repita_1": {
+      "textSha256": "77e0fed43281cff25c91dcbd6a27f74ea7ffd41f361f07459fcaa3caeb999b0b",
+      "chars": 15,
+      "bytes": 7965,
+      "seconds": 1.32
+    },
+    "atlas/en/b_repita_2": {
+      "textSha256": "e0e993731ab602fd2d061982f97a9d6d7cf13a6a029d0060a1f143132a6f84dc",
+      "chars": 18,
+      "bytes": 9549,
+      "seconds": 1.58
+    },
+    "atlas/en/b_repita_3": {
+      "textSha256": "61d20e4da30376b8a59d90b60e4bed39493af437d7b02008c08c411dde8bebcd",
+      "chars": 19,
+      "bytes": 8973,
+      "seconds": 1.49
+    },
+    "atlas/en/b_respiro_1": {
+      "textSha256": "dbb1ff4e31dff4dc0c3e1ae42c431a7f38d56a729d933b71b513ec08dd0c56f5",
+      "chars": 246,
+      "bytes": 116109,
+      "seconds": 19.34
+    },
+    "atlas/en/b_respiro_2": {
+      "textSha256": "80e3e8998c8c9a902bc6f37cc695d64762213c67f9c26070f84079bc468d1dd0",
+      "chars": 243,
+      "bytes": 102717,
+      "seconds": 17.11
+    },
+    "atlas/en/b_viagem_1": {
+      "textSha256": "facdd36f26f4884887c81d839353aa7ba35d2db7507af1deebfce7116e5d05d1",
+      "chars": 824,
+      "bytes": 368829,
+      "seconds": 61.46
+    },
+    "atlas/en/b_viagem_2": {
+      "textSha256": "56666f0c0ef5e796cd15a0bdf16d1c6d76861daf946b0b855b29719b1792a3eb",
+      "chars": 797,
+      "bytes": 364365,
+      "seconds": 60.72
+    },
+    "atlas/en/b_viagem_3": {
+      "textSha256": "2e9be1a45057a347362943ae74ed036a3bc9253488a690c7453e741f7a88c072",
+      "chars": 826,
+      "bytes": 356733,
+      "seconds": 59.45
+    },
     "atlas/en/breath": {
       "textSha256": "d758bc0ce5b70dd82f4d12778095dd7f8f716ccde04246ef4716e68862777d6d",
       "chars": 131,
@@ -316,6 +424,114 @@
       "textSha256": "f707907bb01d11398e69a0f38f0ff1ec200de2e5b7358b8224b10a39b12515bf",
       "chars": 63,
       "bytes": 28845
+    },
+    "atlas/pt/b_abertura_1": {
+      "textSha256": "f54f1c455bf79b37b3033387c6a59ec81972b7bd6a68ef77a00f790a0bb668bb",
+      "chars": 579,
+      "bytes": 243405,
+      "seconds": 40.56
+    },
+    "atlas/pt/b_abertura_2": {
+      "textSha256": "ea1f5649e3d2ea9ceb58612794ec2a2cb04b25300f83342f333806dd3b6bc57a",
+      "chars": 573,
+      "bytes": 236925,
+      "seconds": 39.48
+    },
+    "atlas/pt/b_abertura_3": {
+      "textSha256": "6a0e22054812e116f16db17f26a1463e38815897ba2cd0260da94c8d9b94b448",
+      "chars": 544,
+      "bytes": 239517,
+      "seconds": 39.91
+    },
+    "atlas/pt/b_encerramento_1": {
+      "textSha256": "98665217aece8f67d6205b25b582de5a10ec1f0a3836f11aec9e720fe52b4bcc",
+      "chars": 259,
+      "bytes": 128349,
+      "seconds": 21.38
+    },
+    "atlas/pt/b_encerramento_2": {
+      "textSha256": "b98a45d9fb03c7d27ee4c12be28322e283dbcc088db936f96ce36b9017ed0205",
+      "chars": 265,
+      "bytes": 128349,
+      "seconds": 21.38
+    },
+    "atlas/pt/b_encerramento_3": {
+      "textSha256": "112c5ed66088711f0caf58ba76f71f32225365c0b1ebaba4c1436985ebf83234",
+      "chars": 264,
+      "bytes": 124893,
+      "seconds": 20.81
+    },
+    "atlas/pt/b_ponte_afirmacoes_1": {
+      "textSha256": "1e7b37028df9baa7a40b453a24995e6e8c12a72d43250580523229979a0c6f43",
+      "chars": 58,
+      "bytes": 25533,
+      "seconds": 4.25
+    },
+    "atlas/pt/b_ponte_afirmacoes_2": {
+      "textSha256": "d414f4e06b1a76b1146cda88a88096f4552b97fd53a941d10b8c57d3038000d0",
+      "chars": 60,
+      "bytes": 27693,
+      "seconds": 4.61
+    },
+    "atlas/pt/b_ponte_cena_1": {
+      "textSha256": "9bb29838d7f308a380818a779b78556898c447e3c6f0e950f37218c6e6c016b3",
+      "chars": 58,
+      "bytes": 25245,
+      "seconds": 4.2
+    },
+    "atlas/pt/b_ponte_cena_2": {
+      "textSha256": "c0da632bdfbd9a1d4643482c5f28a6d9aecadedc0188a7711ff3d47a7abea8e9",
+      "chars": 50,
+      "bytes": 23229,
+      "seconds": 3.86
+    },
+    "atlas/pt/b_repita_1": {
+      "textSha256": "dd7bebeee4fe041bcb02695631421c9e3541ae7e339f0de26773a5420f532cfb",
+      "chars": 12,
+      "bytes": 7389,
+      "seconds": 1.22
+    },
+    "atlas/pt/b_repita_2": {
+      "textSha256": "0fe8b7288cd164d546506f14087cd9b7a06734dd699c3a999c34700b864dc7b6",
+      "chars": 27,
+      "bytes": 11853,
+      "seconds": 1.97
+    },
+    "atlas/pt/b_repita_3": {
+      "textSha256": "634b6c8028971c64e2a6847a98c63391cd754f3a00187b8dc40dfc6f6935e73c",
+      "chars": 23,
+      "bytes": 10413,
+      "seconds": 1.73
+    },
+    "atlas/pt/b_respiro_1": {
+      "textSha256": "8c8856c9b092b72f0811171d8b87a1f9b34e22a63142691ed0dbafd2ea6bac46",
+      "chars": 240,
+      "bytes": 119709,
+      "seconds": 19.94
+    },
+    "atlas/pt/b_respiro_2": {
+      "textSha256": "b0e1fc4e02884003cfb01d887d4b1ba3a9c98755e695f431307e2f69c27bc603",
+      "chars": 245,
+      "bytes": 113805,
+      "seconds": 18.96
+    },
+    "atlas/pt/b_viagem_1": {
+      "textSha256": "0e6aec96c3498cc77604626887353bcda8e6b22b5bf091f27881f0077560d664",
+      "chars": 821,
+      "bytes": 388557,
+      "seconds": 64.75
+    },
+    "atlas/pt/b_viagem_2": {
+      "textSha256": "b1330c7a652e8926d2400bd7ae5c939fd0fc4feae8c4997ea9861c53d24ff747",
+      "chars": 819,
+      "bytes": 389997,
+      "seconds": 64.99
+    },
+    "atlas/pt/b_viagem_3": {
+      "textSha256": "830452886108febbaab1b9a8623734a3e7aef0ca6ebbf46b7616fabe0cab0a6a",
+      "chars": 809,
+      "bytes": 376317,
+      "seconds": 62.71
     },
     "atlas/pt/breath": {
       "textSha256": "23755181ecb709b0cdcc4a5502cc2dafc75c666f72afa58178f0d147c964daa0",
@@ -627,6 +843,114 @@
       "chars": 59,
       "bytes": 26109
     },
+    "aurora/en/b_abertura_1": {
+      "textSha256": "be37577da73557a0ab41ef931f318b2e2ed4552693990bfa4283314b104544f8",
+      "chars": 598,
+      "bytes": 230013,
+      "seconds": 38.33
+    },
+    "aurora/en/b_abertura_2": {
+      "textSha256": "602a662c2f22d83bb9621a056434a28cc11a3f1c44260a260ff92e0add88ee93",
+      "chars": 548,
+      "bytes": 227277,
+      "seconds": 37.87
+    },
+    "aurora/en/b_abertura_3": {
+      "textSha256": "19a78ffd6d01880eac33d6214736c41032bf12a983209cee412147b3ab70a9b5",
+      "chars": 529,
+      "bytes": 228573,
+      "seconds": 38.09
+    },
+    "aurora/en/b_encerramento_1": {
+      "textSha256": "5b0c70cfc42bcdcc0abc5fc85005dd7b68a4fae619373c8922069ec74763f798",
+      "chars": 283,
+      "bytes": 112365,
+      "seconds": 18.72
+    },
+    "aurora/en/b_encerramento_2": {
+      "textSha256": "92e4a68fce76939da4957edb3dd8737dfcab837ca4a02441d12ae4e21f7dc30e",
+      "chars": 262,
+      "bytes": 113517,
+      "seconds": 18.91
+    },
+    "aurora/en/b_encerramento_3": {
+      "textSha256": "0faf68a34890a26aa928f449121ad8ecaa1eadfa04556e457786f1cdf14479b2",
+      "chars": 290,
+      "bytes": 120285,
+      "seconds": 20.04
+    },
+    "aurora/en/b_ponte_afirmacoes_1": {
+      "textSha256": "bb40eac372135e99940e3cb54cc39bbdc1113b2dce44128770d82c56f86f18cb",
+      "chars": 57,
+      "bytes": 20205,
+      "seconds": 3.36
+    },
+    "aurora/en/b_ponte_afirmacoes_2": {
+      "textSha256": "841aa693b2dc16aafdfada0a2bd4c327d681b57d6a8e218fef9e619d96135e4b",
+      "chars": 55,
+      "bytes": 25245,
+      "seconds": 4.2
+    },
+    "aurora/en/b_ponte_cena_1": {
+      "textSha256": "355891214edd212b2450eae2357aedc6c0461d2ac31bcd576f67e14d21eaf79e",
+      "chars": 41,
+      "bytes": 15453,
+      "seconds": 2.57
+    },
+    "aurora/en/b_ponte_cena_2": {
+      "textSha256": "62161e28a16c7abc09ea73e698690b1fbe325c760956b8a9ccae72837c539f29",
+      "chars": 51,
+      "bytes": 20205,
+      "seconds": 3.36
+    },
+    "aurora/en/b_repita_1": {
+      "textSha256": "77e0fed43281cff25c91dcbd6a27f74ea7ffd41f361f07459fcaa3caeb999b0b",
+      "chars": 15,
+      "bytes": 7101,
+      "seconds": 1.18
+    },
+    "aurora/en/b_repita_2": {
+      "textSha256": "e0e993731ab602fd2d061982f97a9d6d7cf13a6a029d0060a1f143132a6f84dc",
+      "chars": 18,
+      "bytes": 8541,
+      "seconds": 1.42
+    },
+    "aurora/en/b_repita_3": {
+      "textSha256": "61d20e4da30376b8a59d90b60e4bed39493af437d7b02008c08c411dde8bebcd",
+      "chars": 19,
+      "bytes": 8253,
+      "seconds": 1.37
+    },
+    "aurora/en/b_respiro_1": {
+      "textSha256": "dbb1ff4e31dff4dc0c3e1ae42c431a7f38d56a729d933b71b513ec08dd0c56f5",
+      "chars": 246,
+      "bytes": 110781,
+      "seconds": 18.46
+    },
+    "aurora/en/b_respiro_2": {
+      "textSha256": "80e3e8998c8c9a902bc6f37cc695d64762213c67f9c26070f84079bc468d1dd0",
+      "chars": 243,
+      "bytes": 115533,
+      "seconds": 19.25
+    },
+    "aurora/en/b_viagem_1": {
+      "textSha256": "facdd36f26f4884887c81d839353aa7ba35d2db7507af1deebfce7116e5d05d1",
+      "chars": 824,
+      "bytes": 338445,
+      "seconds": 56.4
+    },
+    "aurora/en/b_viagem_2": {
+      "textSha256": "56666f0c0ef5e796cd15a0bdf16d1c6d76861daf946b0b855b29719b1792a3eb",
+      "chars": 797,
+      "bytes": 374013,
+      "seconds": 62.33
+    },
+    "aurora/en/b_viagem_3": {
+      "textSha256": "2e9be1a45057a347362943ae74ed036a3bc9253488a690c7453e741f7a88c072",
+      "chars": 826,
+      "bytes": 345933,
+      "seconds": 57.65
+    },
     "aurora/en/breath": {
       "textSha256": "d758bc0ce5b70dd82f4d12778095dd7f8f716ccde04246ef4716e68862777d6d",
       "chars": 131,
@@ -936,6 +1260,114 @@
       "textSha256": "f707907bb01d11398e69a0f38f0ff1ec200de2e5b7358b8224b10a39b12515bf",
       "chars": 63,
       "bytes": 30717
+    },
+    "aurora/pt/b_abertura_1": {
+      "textSha256": "f54f1c455bf79b37b3033387c6a59ec81972b7bd6a68ef77a00f790a0bb668bb",
+      "chars": 579,
+      "bytes": 242253,
+      "seconds": 40.37
+    },
+    "aurora/pt/b_abertura_2": {
+      "textSha256": "ea1f5649e3d2ea9ceb58612794ec2a2cb04b25300f83342f333806dd3b6bc57a",
+      "chars": 573,
+      "bytes": 234765,
+      "seconds": 39.12
+    },
+    "aurora/pt/b_abertura_3": {
+      "textSha256": "6a0e22054812e116f16db17f26a1463e38815897ba2cd0260da94c8d9b94b448",
+      "chars": 544,
+      "bytes": 240381,
+      "seconds": 40.06
+    },
+    "aurora/pt/b_encerramento_1": {
+      "textSha256": "98665217aece8f67d6205b25b582de5a10ec1f0a3836f11aec9e720fe52b4bcc",
+      "chars": 259,
+      "bytes": 111357,
+      "seconds": 18.55
+    },
+    "aurora/pt/b_encerramento_2": {
+      "textSha256": "b98a45d9fb03c7d27ee4c12be28322e283dbcc088db936f96ce36b9017ed0205",
+      "chars": 265,
+      "bytes": 122733,
+      "seconds": 20.45
+    },
+    "aurora/pt/b_encerramento_3": {
+      "textSha256": "112c5ed66088711f0caf58ba76f71f32225365c0b1ebaba4c1436985ebf83234",
+      "chars": 264,
+      "bytes": 116109,
+      "seconds": 19.34
+    },
+    "aurora/pt/b_ponte_afirmacoes_1": {
+      "textSha256": "1e7b37028df9baa7a40b453a24995e6e8c12a72d43250580523229979a0c6f43",
+      "chars": 58,
+      "bytes": 22941,
+      "seconds": 3.82
+    },
+    "aurora/pt/b_ponte_afirmacoes_2": {
+      "textSha256": "d414f4e06b1a76b1146cda88a88096f4552b97fd53a941d10b8c57d3038000d0",
+      "chars": 60,
+      "bytes": 26829,
+      "seconds": 4.46
+    },
+    "aurora/pt/b_ponte_cena_1": {
+      "textSha256": "9bb29838d7f308a380818a779b78556898c447e3c6f0e950f37218c6e6c016b3",
+      "chars": 58,
+      "bytes": 29133,
+      "seconds": 4.85
+    },
+    "aurora/pt/b_ponte_cena_2": {
+      "textSha256": "c0da632bdfbd9a1d4643482c5f28a6d9aecadedc0188a7711ff3d47a7abea8e9",
+      "chars": 50,
+      "bytes": 24957,
+      "seconds": 4.15
+    },
+    "aurora/pt/b_repita_1": {
+      "textSha256": "dd7bebeee4fe041bcb02695631421c9e3541ae7e339f0de26773a5420f532cfb",
+      "chars": 12,
+      "bytes": 7965,
+      "seconds": 1.32
+    },
+    "aurora/pt/b_repita_2": {
+      "textSha256": "0fe8b7288cd164d546506f14087cd9b7a06734dd699c3a999c34700b864dc7b6",
+      "chars": 27,
+      "bytes": 11565,
+      "seconds": 1.92
+    },
+    "aurora/pt/b_repita_3": {
+      "textSha256": "634b6c8028971c64e2a6847a98c63391cd754f3a00187b8dc40dfc6f6935e73c",
+      "chars": 23,
+      "bytes": 9261,
+      "seconds": 1.54
+    },
+    "aurora/pt/b_respiro_1": {
+      "textSha256": "8c8856c9b092b72f0811171d8b87a1f9b34e22a63142691ed0dbafd2ea6bac46",
+      "chars": 240,
+      "bytes": 122733,
+      "seconds": 20.45
+    },
+    "aurora/pt/b_respiro_2": {
+      "textSha256": "b0e1fc4e02884003cfb01d887d4b1ba3a9c98755e695f431307e2f69c27bc603",
+      "chars": 245,
+      "bytes": 106893,
+      "seconds": 17.81
+    },
+    "aurora/pt/b_viagem_1": {
+      "textSha256": "0e6aec96c3498cc77604626887353bcda8e6b22b5bf091f27881f0077560d664",
+      "chars": 821,
+      "bytes": 377181,
+      "seconds": 62.86
+    },
+    "aurora/pt/b_viagem_2": {
+      "textSha256": "b1330c7a652e8926d2400bd7ae5c939fd0fc4feae8c4997ea9861c53d24ff747",
+      "chars": 819,
+      "bytes": 370413,
+      "seconds": 61.73
+    },
+    "aurora/pt/b_viagem_3": {
+      "textSha256": "830452886108febbaab1b9a8623734a3e7aef0ca6ebbf46b7616fabe0cab0a6a",
+      "chars": 809,
+      "bytes": 358461,
+      "seconds": 59.74
     },
     "aurora/pt/breath": {
       "textSha256": "23755181ecb709b0cdcc4a5502cc2dafc75c666f72afa58178f0d147c964daa0",
@@ -1247,6 +1679,114 @@
       "chars": 59,
       "bytes": 20781
     },
+    "luma/en/b_abertura_1": {
+      "textSha256": "be37577da73557a0ab41ef931f318b2e2ed4552693990bfa4283314b104544f8",
+      "chars": 598,
+      "bytes": 236637,
+      "seconds": 39.43
+    },
+    "luma/en/b_abertura_2": {
+      "textSha256": "602a662c2f22d83bb9621a056434a28cc11a3f1c44260a260ff92e0add88ee93",
+      "chars": 548,
+      "bytes": 216909,
+      "seconds": 36.14
+    },
+    "luma/en/b_abertura_3": {
+      "textSha256": "19a78ffd6d01880eac33d6214736c41032bf12a983209cee412147b3ab70a9b5",
+      "chars": 529,
+      "bytes": 223245,
+      "seconds": 37.2
+    },
+    "luma/en/b_encerramento_1": {
+      "textSha256": "5b0c70cfc42bcdcc0abc5fc85005dd7b68a4fae619373c8922069ec74763f798",
+      "chars": 283,
+      "bytes": 112077,
+      "seconds": 18.67
+    },
+    "luma/en/b_encerramento_2": {
+      "textSha256": "92e4a68fce76939da4957edb3dd8737dfcab837ca4a02441d12ae4e21f7dc30e",
+      "chars": 262,
+      "bytes": 107613,
+      "seconds": 17.93
+    },
+    "luma/en/b_encerramento_3": {
+      "textSha256": "0faf68a34890a26aa928f449121ad8ecaa1eadfa04556e457786f1cdf14479b2",
+      "chars": 290,
+      "bytes": 106893,
+      "seconds": 17.81
+    },
+    "luma/en/b_ponte_afirmacoes_1": {
+      "textSha256": "bb40eac372135e99940e3cb54cc39bbdc1113b2dce44128770d82c56f86f18cb",
+      "chars": 57,
+      "bytes": 16605,
+      "seconds": 2.76
+    },
+    "luma/en/b_ponte_afirmacoes_2": {
+      "textSha256": "841aa693b2dc16aafdfada0a2bd4c327d681b57d6a8e218fef9e619d96135e4b",
+      "chars": 55,
+      "bytes": 16893,
+      "seconds": 2.81
+    },
+    "luma/en/b_ponte_cena_1": {
+      "textSha256": "355891214edd212b2450eae2357aedc6c0461d2ac31bcd576f67e14d21eaf79e",
+      "chars": 41,
+      "bytes": 12717,
+      "seconds": 2.11
+    },
+    "luma/en/b_ponte_cena_2": {
+      "textSha256": "62161e28a16c7abc09ea73e698690b1fbe325c760956b8a9ccae72837c539f29",
+      "chars": 51,
+      "bytes": 15453,
+      "seconds": 2.57
+    },
+    "luma/en/b_repita_1": {
+      "textSha256": "77e0fed43281cff25c91dcbd6a27f74ea7ffd41f361f07459fcaa3caeb999b0b",
+      "chars": 15,
+      "bytes": 6525,
+      "seconds": 1.08
+    },
+    "luma/en/b_repita_2": {
+      "textSha256": "e0e993731ab602fd2d061982f97a9d6d7cf13a6a029d0060a1f143132a6f84dc",
+      "chars": 18,
+      "bytes": 7389,
+      "seconds": 1.22
+    },
+    "luma/en/b_repita_3": {
+      "textSha256": "61d20e4da30376b8a59d90b60e4bed39493af437d7b02008c08c411dde8bebcd",
+      "chars": 19,
+      "bytes": 7389,
+      "seconds": 1.22
+    },
+    "luma/en/b_respiro_1": {
+      "textSha256": "dbb1ff4e31dff4dc0c3e1ae42c431a7f38d56a729d933b71b513ec08dd0c56f5",
+      "chars": 246,
+      "bytes": 87597,
+      "seconds": 14.59
+    },
+    "luma/en/b_respiro_2": {
+      "textSha256": "80e3e8998c8c9a902bc6f37cc695d64762213c67f9c26070f84079bc468d1dd0",
+      "chars": 243,
+      "bytes": 102717,
+      "seconds": 17.11
+    },
+    "luma/en/b_viagem_1": {
+      "textSha256": "facdd36f26f4884887c81d839353aa7ba35d2db7507af1deebfce7116e5d05d1",
+      "chars": 824,
+      "bytes": 328941,
+      "seconds": 54.82
+    },
+    "luma/en/b_viagem_2": {
+      "textSha256": "56666f0c0ef5e796cd15a0bdf16d1c6d76861daf946b0b855b29719b1792a3eb",
+      "chars": 797,
+      "bytes": 297405,
+      "seconds": 49.56
+    },
+    "luma/en/b_viagem_3": {
+      "textSha256": "2e9be1a45057a347362943ae74ed036a3bc9253488a690c7453e741f7a88c072",
+      "chars": 826,
+      "bytes": 306909,
+      "seconds": 51.14
+    },
     "luma/en/breath": {
       "textSha256": "d758bc0ce5b70dd82f4d12778095dd7f8f716ccde04246ef4716e68862777d6d",
       "chars": 131,
@@ -1556,6 +2096,114 @@
       "textSha256": "f707907bb01d11398e69a0f38f0ff1ec200de2e5b7358b8224b10a39b12515bf",
       "chars": 63,
       "bytes": 24669
+    },
+    "luma/pt/b_abertura_1": {
+      "textSha256": "f54f1c455bf79b37b3033387c6a59ec81972b7bd6a68ef77a00f790a0bb668bb",
+      "chars": 579,
+      "bytes": 226413,
+      "seconds": 37.73
+    },
+    "luma/pt/b_abertura_2": {
+      "textSha256": "ea1f5649e3d2ea9ceb58612794ec2a2cb04b25300f83342f333806dd3b6bc57a",
+      "chars": 573,
+      "bytes": 232461,
+      "seconds": 38.74
+    },
+    "luma/pt/b_abertura_3": {
+      "textSha256": "6a0e22054812e116f16db17f26a1463e38815897ba2cd0260da94c8d9b94b448",
+      "chars": 544,
+      "bytes": 220509,
+      "seconds": 36.74
+    },
+    "luma/pt/b_encerramento_1": {
+      "textSha256": "98665217aece8f67d6205b25b582de5a10ec1f0a3836f11aec9e720fe52b4bcc",
+      "chars": 259,
+      "bytes": 106029,
+      "seconds": 17.66
+    },
+    "luma/pt/b_encerramento_2": {
+      "textSha256": "b98a45d9fb03c7d27ee4c12be28322e283dbcc088db936f96ce36b9017ed0205",
+      "chars": 265,
+      "bytes": 116109,
+      "seconds": 19.34
+    },
+    "luma/pt/b_encerramento_3": {
+      "textSha256": "112c5ed66088711f0caf58ba76f71f32225365c0b1ebaba4c1436985ebf83234",
+      "chars": 264,
+      "bytes": 103437,
+      "seconds": 17.23
+    },
+    "luma/pt/b_ponte_afirmacoes_1": {
+      "textSha256": "1e7b37028df9baa7a40b453a24995e6e8c12a72d43250580523229979a0c6f43",
+      "chars": 58,
+      "bytes": 21357,
+      "seconds": 3.55
+    },
+    "luma/pt/b_ponte_afirmacoes_2": {
+      "textSha256": "d414f4e06b1a76b1146cda88a88096f4552b97fd53a941d10b8c57d3038000d0",
+      "chars": 60,
+      "bytes": 20781,
+      "seconds": 3.46
+    },
+    "luma/pt/b_ponte_cena_1": {
+      "textSha256": "9bb29838d7f308a380818a779b78556898c447e3c6f0e950f37218c6e6c016b3",
+      "chars": 58,
+      "bytes": 20205,
+      "seconds": 3.36
+    },
+    "luma/pt/b_ponte_cena_2": {
+      "textSha256": "c0da632bdfbd9a1d4643482c5f28a6d9aecadedc0188a7711ff3d47a7abea8e9",
+      "chars": 50,
+      "bytes": 17613,
+      "seconds": 2.93
+    },
+    "luma/pt/b_repita_1": {
+      "textSha256": "dd7bebeee4fe041bcb02695631421c9e3541ae7e339f0de26773a5420f532cfb",
+      "chars": 12,
+      "bytes": 6525,
+      "seconds": 1.08
+    },
+    "luma/pt/b_repita_2": {
+      "textSha256": "0fe8b7288cd164d546506f14087cd9b7a06734dd699c3a999c34700b864dc7b6",
+      "chars": 27,
+      "bytes": 9549,
+      "seconds": 1.58
+    },
+    "luma/pt/b_repita_3": {
+      "textSha256": "634b6c8028971c64e2a6847a98c63391cd754f3a00187b8dc40dfc6f6935e73c",
+      "chars": 23,
+      "bytes": 8973,
+      "seconds": 1.49
+    },
+    "luma/pt/b_respiro_1": {
+      "textSha256": "8c8856c9b092b72f0811171d8b87a1f9b34e22a63142691ed0dbafd2ea6bac46",
+      "chars": 240,
+      "bytes": 118845,
+      "seconds": 19.8
+    },
+    "luma/pt/b_respiro_2": {
+      "textSha256": "b0e1fc4e02884003cfb01d887d4b1ba3a9c98755e695f431307e2f69c27bc603",
+      "chars": 245,
+      "bytes": 98829,
+      "seconds": 16.46
+    },
+    "luma/pt/b_viagem_1": {
+      "textSha256": "0e6aec96c3498cc77604626887353bcda8e6b22b5bf091f27881f0077560d664",
+      "chars": 821,
+      "bytes": 338157,
+      "seconds": 56.35
+    },
+    "luma/pt/b_viagem_2": {
+      "textSha256": "b1330c7a652e8926d2400bd7ae5c939fd0fc4feae8c4997ea9861c53d24ff747",
+      "chars": 819,
+      "bytes": 327213,
+      "seconds": 54.53
+    },
+    "luma/pt/b_viagem_3": {
+      "textSha256": "830452886108febbaab1b9a8623734a3e7aef0ca6ebbf46b7616fabe0cab0a6a",
+      "chars": 809,
+      "bytes": 320589,
+      "seconds": 53.42
     },
     "luma/pt/breath": {
       "textSha256": "23755181ecb709b0cdcc4a5502cc2dafc75c666f72afa58178f0d147c964daa0",
@@ -1867,6 +2515,114 @@
       "chars": 59,
       "bytes": 31869
     },
+    "nilo/en/b_abertura_1": {
+      "textSha256": "be37577da73557a0ab41ef931f318b2e2ed4552693990bfa4283314b104544f8",
+      "chars": 598,
+      "bytes": 243981,
+      "seconds": 40.66
+    },
+    "nilo/en/b_abertura_2": {
+      "textSha256": "602a662c2f22d83bb9621a056434a28cc11a3f1c44260a260ff92e0add88ee93",
+      "chars": 548,
+      "bytes": 230013,
+      "seconds": 38.33
+    },
+    "nilo/en/b_abertura_3": {
+      "textSha256": "19a78ffd6d01880eac33d6214736c41032bf12a983209cee412147b3ab70a9b5",
+      "chars": 529,
+      "bytes": 232173,
+      "seconds": 38.69
+    },
+    "nilo/en/b_encerramento_1": {
+      "textSha256": "5b0c70cfc42bcdcc0abc5fc85005dd7b68a4fae619373c8922069ec74763f798",
+      "chars": 283,
+      "bytes": 136989,
+      "seconds": 22.82
+    },
+    "nilo/en/b_encerramento_2": {
+      "textSha256": "92e4a68fce76939da4957edb3dd8737dfcab837ca4a02441d12ae4e21f7dc30e",
+      "chars": 262,
+      "bytes": 142461,
+      "seconds": 23.74
+    },
+    "nilo/en/b_encerramento_3": {
+      "textSha256": "0faf68a34890a26aa928f449121ad8ecaa1eadfa04556e457786f1cdf14479b2",
+      "chars": 290,
+      "bytes": 142461,
+      "seconds": 23.74
+    },
+    "nilo/en/b_ponte_afirmacoes_1": {
+      "textSha256": "bb40eac372135e99940e3cb54cc39bbdc1113b2dce44128770d82c56f86f18cb",
+      "chars": 57,
+      "bytes": 29709,
+      "seconds": 4.94
+    },
+    "nilo/en/b_ponte_afirmacoes_2": {
+      "textSha256": "841aa693b2dc16aafdfada0a2bd4c327d681b57d6a8e218fef9e619d96135e4b",
+      "chars": 55,
+      "bytes": 27981,
+      "seconds": 4.66
+    },
+    "nilo/en/b_ponte_cena_1": {
+      "textSha256": "355891214edd212b2450eae2357aedc6c0461d2ac31bcd576f67e14d21eaf79e",
+      "chars": 41,
+      "bytes": 18477,
+      "seconds": 3.07
+    },
+    "nilo/en/b_ponte_cena_2": {
+      "textSha256": "62161e28a16c7abc09ea73e698690b1fbe325c760956b8a9ccae72837c539f29",
+      "chars": 51,
+      "bytes": 23517,
+      "seconds": 3.91
+    },
+    "nilo/en/b_repita_1": {
+      "textSha256": "77e0fed43281cff25c91dcbd6a27f74ea7ffd41f361f07459fcaa3caeb999b0b",
+      "chars": 15,
+      "bytes": 7965,
+      "seconds": 1.32
+    },
+    "nilo/en/b_repita_2": {
+      "textSha256": "e0e993731ab602fd2d061982f97a9d6d7cf13a6a029d0060a1f143132a6f84dc",
+      "chars": 18,
+      "bytes": 9549,
+      "seconds": 1.58
+    },
+    "nilo/en/b_repita_3": {
+      "textSha256": "61d20e4da30376b8a59d90b60e4bed39493af437d7b02008c08c411dde8bebcd",
+      "chars": 19,
+      "bytes": 8829,
+      "seconds": 1.46
+    },
+    "nilo/en/b_respiro_1": {
+      "textSha256": "dbb1ff4e31dff4dc0c3e1ae42c431a7f38d56a729d933b71b513ec08dd0c56f5",
+      "chars": 246,
+      "bytes": 131661,
+      "seconds": 21.94
+    },
+    "nilo/en/b_respiro_2": {
+      "textSha256": "80e3e8998c8c9a902bc6f37cc695d64762213c67f9c26070f84079bc468d1dd0",
+      "chars": 243,
+      "bytes": 117117,
+      "seconds": 19.51
+    },
+    "nilo/en/b_viagem_1": {
+      "textSha256": "facdd36f26f4884887c81d839353aa7ba35d2db7507af1deebfce7116e5d05d1",
+      "chars": 824,
+      "bytes": 392733,
+      "seconds": 65.45
+    },
+    "nilo/en/b_viagem_2": {
+      "textSha256": "56666f0c0ef5e796cd15a0bdf16d1c6d76861daf946b0b855b29719b1792a3eb",
+      "chars": 797,
+      "bytes": 361485,
+      "seconds": 60.24
+    },
+    "nilo/en/b_viagem_3": {
+      "textSha256": "2e9be1a45057a347362943ae74ed036a3bc9253488a690c7453e741f7a88c072",
+      "chars": 826,
+      "bytes": 383805,
+      "seconds": 63.96
+    },
     "nilo/en/breath": {
       "textSha256": "d758bc0ce5b70dd82f4d12778095dd7f8f716ccde04246ef4716e68862777d6d",
       "chars": 131,
@@ -2176,6 +2932,114 @@
       "textSha256": "f707907bb01d11398e69a0f38f0ff1ec200de2e5b7358b8224b10a39b12515bf",
       "chars": 63,
       "bytes": 34893
+    },
+    "nilo/pt/b_abertura_1": {
+      "textSha256": "f54f1c455bf79b37b3033387c6a59ec81972b7bd6a68ef77a00f790a0bb668bb",
+      "chars": 579,
+      "bytes": 243693,
+      "seconds": 40.61
+    },
+    "nilo/pt/b_abertura_2": {
+      "textSha256": "ea1f5649e3d2ea9ceb58612794ec2a2cb04b25300f83342f333806dd3b6bc57a",
+      "chars": 573,
+      "bytes": 236925,
+      "seconds": 39.48
+    },
+    "nilo/pt/b_abertura_3": {
+      "textSha256": "6a0e22054812e116f16db17f26a1463e38815897ba2cd0260da94c8d9b94b448",
+      "chars": 544,
+      "bytes": 241677,
+      "seconds": 40.27
+    },
+    "nilo/pt/b_encerramento_1": {
+      "textSha256": "98665217aece8f67d6205b25b582de5a10ec1f0a3836f11aec9e720fe52b4bcc",
+      "chars": 259,
+      "bytes": 142461,
+      "seconds": 23.74
+    },
+    "nilo/pt/b_encerramento_2": {
+      "textSha256": "b98a45d9fb03c7d27ee4c12be28322e283dbcc088db936f96ce36b9017ed0205",
+      "chars": 265,
+      "bytes": 142461,
+      "seconds": 23.74
+    },
+    "nilo/pt/b_encerramento_3": {
+      "textSha256": "112c5ed66088711f0caf58ba76f71f32225365c0b1ebaba4c1436985ebf83234",
+      "chars": 264,
+      "bytes": 142461,
+      "seconds": 23.74
+    },
+    "nilo/pt/b_ponte_afirmacoes_1": {
+      "textSha256": "1e7b37028df9baa7a40b453a24995e6e8c12a72d43250580523229979a0c6f43",
+      "chars": 58,
+      "bytes": 30717,
+      "seconds": 5.11
+    },
+    "nilo/pt/b_ponte_afirmacoes_2": {
+      "textSha256": "d414f4e06b1a76b1146cda88a88096f4552b97fd53a941d10b8c57d3038000d0",
+      "chars": 60,
+      "bytes": 30717,
+      "seconds": 5.11
+    },
+    "nilo/pt/b_ponte_cena_1": {
+      "textSha256": "9bb29838d7f308a380818a779b78556898c447e3c6f0e950f37218c6e6c016b3",
+      "chars": 58,
+      "bytes": 26541,
+      "seconds": 4.42
+    },
+    "nilo/pt/b_ponte_cena_2": {
+      "textSha256": "c0da632bdfbd9a1d4643482c5f28a6d9aecadedc0188a7711ff3d47a7abea8e9",
+      "chars": 50,
+      "bytes": 26253,
+      "seconds": 4.37
+    },
+    "nilo/pt/b_repita_1": {
+      "textSha256": "dd7bebeee4fe041bcb02695631421c9e3541ae7e339f0de26773a5420f532cfb",
+      "chars": 12,
+      "bytes": 7965,
+      "seconds": 1.32
+    },
+    "nilo/pt/b_repita_2": {
+      "textSha256": "0fe8b7288cd164d546506f14087cd9b7a06734dd699c3a999c34700b864dc7b6",
+      "chars": 27,
+      "bytes": 13437,
+      "seconds": 2.23
+    },
+    "nilo/pt/b_repita_3": {
+      "textSha256": "634b6c8028971c64e2a6847a98c63391cd754f3a00187b8dc40dfc6f6935e73c",
+      "chars": 23,
+      "bytes": 10701,
+      "seconds": 1.78
+    },
+    "nilo/pt/b_respiro_1": {
+      "textSha256": "8c8856c9b092b72f0811171d8b87a1f9b34e22a63142691ed0dbafd2ea6bac46",
+      "chars": 240,
+      "bytes": 137709,
+      "seconds": 22.94
+    },
+    "nilo/pt/b_respiro_2": {
+      "textSha256": "b0e1fc4e02884003cfb01d887d4b1ba3a9c98755e695f431307e2f69c27bc603",
+      "chars": 245,
+      "bytes": 122445,
+      "seconds": 20.4
+    },
+    "nilo/pt/b_viagem_1": {
+      "textSha256": "0e6aec96c3498cc77604626887353bcda8e6b22b5bf091f27881f0077560d664",
+      "chars": 821,
+      "bytes": 388269,
+      "seconds": 64.7
+    },
+    "nilo/pt/b_viagem_2": {
+      "textSha256": "b1330c7a652e8926d2400bd7ae5c939fd0fc4feae8c4997ea9861c53d24ff747",
+      "chars": 819,
+      "bytes": 388269,
+      "seconds": 64.7
+    },
+    "nilo/pt/b_viagem_3": {
+      "textSha256": "830452886108febbaab1b9a8623734a3e7aef0ca6ebbf46b7616fabe0cab0a6a",
+      "chars": 809,
+      "bytes": 387693,
+      "seconds": 64.61
     },
     "nilo/pt/breath": {
       "textSha256": "23755181ecb709b0cdcc4a5502cc2dafc75c666f72afa58178f0d147c964daa0",
@@ -2487,6 +3351,114 @@
       "chars": 59,
       "bytes": 22077
     },
+    "rio/en/b_abertura_1": {
+      "textSha256": "be37577da73557a0ab41ef931f318b2e2ed4552693990bfa4283314b104544f8",
+      "chars": 598,
+      "bytes": 243405,
+      "seconds": 40.56
+    },
+    "rio/en/b_abertura_2": {
+      "textSha256": "602a662c2f22d83bb9621a056434a28cc11a3f1c44260a260ff92e0add88ee93",
+      "chars": 548,
+      "bytes": 226701,
+      "seconds": 37.78
+    },
+    "rio/en/b_abertura_3": {
+      "textSha256": "19a78ffd6d01880eac33d6214736c41032bf12a983209cee412147b3ab70a9b5",
+      "chars": 529,
+      "bytes": 227997,
+      "seconds": 37.99
+    },
+    "rio/en/b_encerramento_1": {
+      "textSha256": "5b0c70cfc42bcdcc0abc5fc85005dd7b68a4fae619373c8922069ec74763f798",
+      "chars": 283,
+      "bytes": 121005,
+      "seconds": 20.16
+    },
+    "rio/en/b_encerramento_2": {
+      "textSha256": "92e4a68fce76939da4957edb3dd8737dfcab837ca4a02441d12ae4e21f7dc30e",
+      "chars": 262,
+      "bytes": 111357,
+      "seconds": 18.55
+    },
+    "rio/en/b_encerramento_3": {
+      "textSha256": "0faf68a34890a26aa928f449121ad8ecaa1eadfa04556e457786f1cdf14479b2",
+      "chars": 290,
+      "bytes": 133245,
+      "seconds": 22.2
+    },
+    "rio/en/b_ponte_afirmacoes_1": {
+      "textSha256": "bb40eac372135e99940e3cb54cc39bbdc1113b2dce44128770d82c56f86f18cb",
+      "chars": 57,
+      "bytes": 20493,
+      "seconds": 3.41
+    },
+    "rio/en/b_ponte_afirmacoes_2": {
+      "textSha256": "841aa693b2dc16aafdfada0a2bd4c327d681b57d6a8e218fef9e619d96135e4b",
+      "chars": 55,
+      "bytes": 22365,
+      "seconds": 3.72
+    },
+    "rio/en/b_ponte_cena_1": {
+      "textSha256": "355891214edd212b2450eae2357aedc6c0461d2ac31bcd576f67e14d21eaf79e",
+      "chars": 41,
+      "bytes": 15453,
+      "seconds": 2.57
+    },
+    "rio/en/b_ponte_cena_2": {
+      "textSha256": "62161e28a16c7abc09ea73e698690b1fbe325c760956b8a9ccae72837c539f29",
+      "chars": 51,
+      "bytes": 18765,
+      "seconds": 3.12
+    },
+    "rio/en/b_repita_1": {
+      "textSha256": "77e0fed43281cff25c91dcbd6a27f74ea7ffd41f361f07459fcaa3caeb999b0b",
+      "chars": 15,
+      "bytes": 6813,
+      "seconds": 1.13
+    },
+    "rio/en/b_repita_2": {
+      "textSha256": "e0e993731ab602fd2d061982f97a9d6d7cf13a6a029d0060a1f143132a6f84dc",
+      "chars": 18,
+      "bytes": 8253,
+      "seconds": 1.37
+    },
+    "rio/en/b_repita_3": {
+      "textSha256": "61d20e4da30376b8a59d90b60e4bed39493af437d7b02008c08c411dde8bebcd",
+      "chars": 19,
+      "bytes": 8541,
+      "seconds": 1.42
+    },
+    "rio/en/b_respiro_1": {
+      "textSha256": "dbb1ff4e31dff4dc0c3e1ae42c431a7f38d56a729d933b71b513ec08dd0c56f5",
+      "chars": 246,
+      "bytes": 117405,
+      "seconds": 19.56
+    },
+    "rio/en/b_respiro_2": {
+      "textSha256": "80e3e8998c8c9a902bc6f37cc695d64762213c67f9c26070f84079bc468d1dd0",
+      "chars": 243,
+      "bytes": 109629,
+      "seconds": 18.26
+    },
+    "rio/en/b_viagem_1": {
+      "textSha256": "facdd36f26f4884887c81d839353aa7ba35d2db7507af1deebfce7116e5d05d1",
+      "chars": 824,
+      "bytes": 359037,
+      "seconds": 59.83
+    },
+    "rio/en/b_viagem_2": {
+      "textSha256": "56666f0c0ef5e796cd15a0bdf16d1c6d76861daf946b0b855b29719b1792a3eb",
+      "chars": 797,
+      "bytes": 344493,
+      "seconds": 57.41
+    },
+    "rio/en/b_viagem_3": {
+      "textSha256": "2e9be1a45057a347362943ae74ed036a3bc9253488a690c7453e741f7a88c072",
+      "chars": 826,
+      "bytes": 367965,
+      "seconds": 61.32
+    },
     "rio/en/breath": {
       "textSha256": "d758bc0ce5b70dd82f4d12778095dd7f8f716ccde04246ef4716e68862777d6d",
       "chars": 131,
@@ -2796,6 +3768,114 @@
       "textSha256": "f707907bb01d11398e69a0f38f0ff1ec200de2e5b7358b8224b10a39b12515bf",
       "chars": 63,
       "bytes": 25533
+    },
+    "rio/pt/b_abertura_1": {
+      "textSha256": "f54f1c455bf79b37b3033387c6a59ec81972b7bd6a68ef77a00f790a0bb668bb",
+      "chars": 579,
+      "bytes": 241389,
+      "seconds": 40.22
+    },
+    "rio/pt/b_abertura_2": {
+      "textSha256": "ea1f5649e3d2ea9ceb58612794ec2a2cb04b25300f83342f333806dd3b6bc57a",
+      "chars": 573,
+      "bytes": 235341,
+      "seconds": 39.22
+    },
+    "rio/pt/b_abertura_3": {
+      "textSha256": "6a0e22054812e116f16db17f26a1463e38815897ba2cd0260da94c8d9b94b448",
+      "chars": 544,
+      "bytes": 236637,
+      "seconds": 39.43
+    },
+    "rio/pt/b_encerramento_1": {
+      "textSha256": "98665217aece8f67d6205b25b582de5a10ec1f0a3836f11aec9e720fe52b4bcc",
+      "chars": 259,
+      "bytes": 125181,
+      "seconds": 20.86
+    },
+    "rio/pt/b_encerramento_2": {
+      "textSha256": "b98a45d9fb03c7d27ee4c12be28322e283dbcc088db936f96ce36b9017ed0205",
+      "chars": 265,
+      "bytes": 121581,
+      "seconds": 20.26
+    },
+    "rio/pt/b_encerramento_3": {
+      "textSha256": "112c5ed66088711f0caf58ba76f71f32225365c0b1ebaba4c1436985ebf83234",
+      "chars": 264,
+      "bytes": 127773,
+      "seconds": 21.29
+    },
+    "rio/pt/b_ponte_afirmacoes_1": {
+      "textSha256": "1e7b37028df9baa7a40b453a24995e6e8c12a72d43250580523229979a0c6f43",
+      "chars": 58,
+      "bytes": 24381,
+      "seconds": 4.06
+    },
+    "rio/pt/b_ponte_afirmacoes_2": {
+      "textSha256": "d414f4e06b1a76b1146cda88a88096f4552b97fd53a941d10b8c57d3038000d0",
+      "chars": 60,
+      "bytes": 24669,
+      "seconds": 4.1
+    },
+    "rio/pt/b_ponte_cena_1": {
+      "textSha256": "9bb29838d7f308a380818a779b78556898c447e3c6f0e950f37218c6e6c016b3",
+      "chars": 58,
+      "bytes": 23229,
+      "seconds": 3.86
+    },
+    "rio/pt/b_ponte_cena_2": {
+      "textSha256": "c0da632bdfbd9a1d4643482c5f28a6d9aecadedc0188a7711ff3d47a7abea8e9",
+      "chars": 50,
+      "bytes": 22077,
+      "seconds": 3.67
+    },
+    "rio/pt/b_repita_1": {
+      "textSha256": "dd7bebeee4fe041bcb02695631421c9e3541ae7e339f0de26773a5420f532cfb",
+      "chars": 12,
+      "bytes": 7101,
+      "seconds": 1.18
+    },
+    "rio/pt/b_repita_2": {
+      "textSha256": "0fe8b7288cd164d546506f14087cd9b7a06734dd699c3a999c34700b864dc7b6",
+      "chars": 27,
+      "bytes": 10989,
+      "seconds": 1.82
+    },
+    "rio/pt/b_repita_3": {
+      "textSha256": "634b6c8028971c64e2a6847a98c63391cd754f3a00187b8dc40dfc6f6935e73c",
+      "chars": 23,
+      "bytes": 9837,
+      "seconds": 1.63
+    },
+    "rio/pt/b_respiro_1": {
+      "textSha256": "8c8856c9b092b72f0811171d8b87a1f9b34e22a63142691ed0dbafd2ea6bac46",
+      "chars": 240,
+      "bytes": 119421,
+      "seconds": 19.9
+    },
+    "rio/pt/b_respiro_2": {
+      "textSha256": "b0e1fc4e02884003cfb01d887d4b1ba3a9c98755e695f431307e2f69c27bc603",
+      "chars": 245,
+      "bytes": 112077,
+      "seconds": 18.67
+    },
+    "rio/pt/b_viagem_1": {
+      "textSha256": "0e6aec96c3498cc77604626887353bcda8e6b22b5bf091f27881f0077560d664",
+      "chars": 821,
+      "bytes": 374877,
+      "seconds": 62.47
+    },
+    "rio/pt/b_viagem_2": {
+      "textSha256": "b1330c7a652e8926d2400bd7ae5c939fd0fc4feae8c4997ea9861c53d24ff747",
+      "chars": 819,
+      "bytes": 374301,
+      "seconds": 62.38
+    },
+    "rio/pt/b_viagem_3": {
+      "textSha256": "830452886108febbaab1b9a8623734a3e7aef0ca6ebbf46b7616fabe0cab0a6a",
+      "chars": 809,
+      "bytes": 351837,
+      "seconds": 58.63
     },
     "rio/pt/breath": {
       "textSha256": "23755181ecb709b0cdcc4a5502cc2dafc75c666f72afa58178f0d147c964daa0",
@@ -3107,6 +4187,114 @@
       "chars": 59,
       "bytes": 31005
     },
+    "serena/en/b_abertura_1": {
+      "textSha256": "be37577da73557a0ab41ef931f318b2e2ed4552693990bfa4283314b104544f8",
+      "chars": 598,
+      "bytes": 249453,
+      "seconds": 41.57
+    },
+    "serena/en/b_abertura_2": {
+      "textSha256": "602a662c2f22d83bb9621a056434a28cc11a3f1c44260a260ff92e0add88ee93",
+      "chars": 548,
+      "bytes": 231741,
+      "seconds": 38.62
+    },
+    "serena/en/b_abertura_3": {
+      "textSha256": "19a78ffd6d01880eac33d6214736c41032bf12a983209cee412147b3ab70a9b5",
+      "chars": 529,
+      "bytes": 232461,
+      "seconds": 38.74
+    },
+    "serena/en/b_encerramento_1": {
+      "textSha256": "5b0c70cfc42bcdcc0abc5fc85005dd7b68a4fae619373c8922069ec74763f798",
+      "chars": 283,
+      "bytes": 142461,
+      "seconds": 23.74
+    },
+    "serena/en/b_encerramento_2": {
+      "textSha256": "92e4a68fce76939da4957edb3dd8737dfcab837ca4a02441d12ae4e21f7dc30e",
+      "chars": 262,
+      "bytes": 133101,
+      "seconds": 22.18
+    },
+    "serena/en/b_encerramento_3": {
+      "textSha256": "0faf68a34890a26aa928f449121ad8ecaa1eadfa04556e457786f1cdf14479b2",
+      "chars": 290,
+      "bytes": 142461,
+      "seconds": 23.74
+    },
+    "serena/en/b_ponte_afirmacoes_1": {
+      "textSha256": "bb40eac372135e99940e3cb54cc39bbdc1113b2dce44128770d82c56f86f18cb",
+      "chars": 57,
+      "bytes": 27981,
+      "seconds": 4.66
+    },
+    "serena/en/b_ponte_afirmacoes_2": {
+      "textSha256": "841aa693b2dc16aafdfada0a2bd4c327d681b57d6a8e218fef9e619d96135e4b",
+      "chars": 55,
+      "bytes": 24669,
+      "seconds": 4.1
+    },
+    "serena/en/b_ponte_cena_1": {
+      "textSha256": "355891214edd212b2450eae2357aedc6c0461d2ac31bcd576f67e14d21eaf79e",
+      "chars": 41,
+      "bytes": 17181,
+      "seconds": 2.86
+    },
+    "serena/en/b_ponte_cena_2": {
+      "textSha256": "62161e28a16c7abc09ea73e698690b1fbe325c760956b8a9ccae72837c539f29",
+      "chars": 51,
+      "bytes": 21357,
+      "seconds": 3.55
+    },
+    "serena/en/b_repita_1": {
+      "textSha256": "77e0fed43281cff25c91dcbd6a27f74ea7ffd41f361f07459fcaa3caeb999b0b",
+      "chars": 15,
+      "bytes": 7677,
+      "seconds": 1.27
+    },
+    "serena/en/b_repita_2": {
+      "textSha256": "e0e993731ab602fd2d061982f97a9d6d7cf13a6a029d0060a1f143132a6f84dc",
+      "chars": 18,
+      "bytes": 8973,
+      "seconds": 1.49
+    },
+    "serena/en/b_repita_3": {
+      "textSha256": "61d20e4da30376b8a59d90b60e4bed39493af437d7b02008c08c411dde8bebcd",
+      "chars": 19,
+      "bytes": 9261,
+      "seconds": 1.54
+    },
+    "serena/en/b_respiro_1": {
+      "textSha256": "dbb1ff4e31dff4dc0c3e1ae42c431a7f38d56a729d933b71b513ec08dd0c56f5",
+      "chars": 246,
+      "bytes": 121005,
+      "seconds": 20.16
+    },
+    "serena/en/b_respiro_2": {
+      "textSha256": "80e3e8998c8c9a902bc6f37cc695d64762213c67f9c26070f84079bc468d1dd0",
+      "chars": 243,
+      "bytes": 117117,
+      "seconds": 19.51
+    },
+    "serena/en/b_viagem_1": {
+      "textSha256": "facdd36f26f4884887c81d839353aa7ba35d2db7507af1deebfce7116e5d05d1",
+      "chars": 824,
+      "bytes": 387117,
+      "seconds": 64.51
+    },
+    "serena/en/b_viagem_2": {
+      "textSha256": "56666f0c0ef5e796cd15a0bdf16d1c6d76861daf946b0b855b29719b1792a3eb",
+      "chars": 797,
+      "bytes": 369549,
+      "seconds": 61.58
+    },
+    "serena/en/b_viagem_3": {
+      "textSha256": "2e9be1a45057a347362943ae74ed036a3bc9253488a690c7453e741f7a88c072",
+      "chars": 826,
+      "bytes": 385821,
+      "seconds": 64.3
+    },
     "serena/en/breath": {
       "textSha256": "d758bc0ce5b70dd82f4d12778095dd7f8f716ccde04246ef4716e68862777d6d",
       "chars": 131,
@@ -3416,6 +4604,114 @@
       "textSha256": "f707907bb01d11398e69a0f38f0ff1ec200de2e5b7358b8224b10a39b12515bf",
       "chars": 63,
       "bytes": 37197
+    },
+    "serena/pt/b_abertura_1": {
+      "textSha256": "f54f1c455bf79b37b3033387c6a59ec81972b7bd6a68ef77a00f790a0bb668bb",
+      "chars": 579,
+      "bytes": 244701,
+      "seconds": 40.78
+    },
+    "serena/pt/b_abertura_2": {
+      "textSha256": "ea1f5649e3d2ea9ceb58612794ec2a2cb04b25300f83342f333806dd3b6bc57a",
+      "chars": 573,
+      "bytes": 241101,
+      "seconds": 40.18
+    },
+    "serena/pt/b_abertura_3": {
+      "textSha256": "6a0e22054812e116f16db17f26a1463e38815897ba2cd0260da94c8d9b94b448",
+      "chars": 544,
+      "bytes": 239517,
+      "seconds": 39.91
+    },
+    "serena/pt/b_encerramento_1": {
+      "textSha256": "98665217aece8f67d6205b25b582de5a10ec1f0a3836f11aec9e720fe52b4bcc",
+      "chars": 259,
+      "bytes": 142461,
+      "seconds": 23.74
+    },
+    "serena/pt/b_encerramento_2": {
+      "textSha256": "b98a45d9fb03c7d27ee4c12be28322e283dbcc088db936f96ce36b9017ed0205",
+      "chars": 265,
+      "bytes": 142461,
+      "seconds": 23.74
+    },
+    "serena/pt/b_encerramento_3": {
+      "textSha256": "112c5ed66088711f0caf58ba76f71f32225365c0b1ebaba4c1436985ebf83234",
+      "chars": 264,
+      "bytes": 142461,
+      "seconds": 23.74
+    },
+    "serena/pt/b_ponte_afirmacoes_1": {
+      "textSha256": "1e7b37028df9baa7a40b453a24995e6e8c12a72d43250580523229979a0c6f43",
+      "chars": 58,
+      "bytes": 32733,
+      "seconds": 5.45
+    },
+    "serena/pt/b_ponte_afirmacoes_2": {
+      "textSha256": "d414f4e06b1a76b1146cda88a88096f4552b97fd53a941d10b8c57d3038000d0",
+      "chars": 60,
+      "bytes": 32445,
+      "seconds": 5.4
+    },
+    "serena/pt/b_ponte_cena_1": {
+      "textSha256": "9bb29838d7f308a380818a779b78556898c447e3c6f0e950f37218c6e6c016b3",
+      "chars": 58,
+      "bytes": 29997,
+      "seconds": 4.99
+    },
+    "serena/pt/b_ponte_cena_2": {
+      "textSha256": "c0da632bdfbd9a1d4643482c5f28a6d9aecadedc0188a7711ff3d47a7abea8e9",
+      "chars": 50,
+      "bytes": 26541,
+      "seconds": 4.42
+    },
+    "serena/pt/b_repita_1": {
+      "textSha256": "dd7bebeee4fe041bcb02695631421c9e3541ae7e339f0de26773a5420f532cfb",
+      "chars": 12,
+      "bytes": 7677,
+      "seconds": 1.27
+    },
+    "serena/pt/b_repita_2": {
+      "textSha256": "0fe8b7288cd164d546506f14087cd9b7a06734dd699c3a999c34700b864dc7b6",
+      "chars": 27,
+      "bytes": 14589,
+      "seconds": 2.42
+    },
+    "serena/pt/b_repita_3": {
+      "textSha256": "634b6c8028971c64e2a6847a98c63391cd754f3a00187b8dc40dfc6f6935e73c",
+      "chars": 23,
+      "bytes": 11277,
+      "seconds": 1.87
+    },
+    "serena/pt/b_respiro_1": {
+      "textSha256": "8c8856c9b092b72f0811171d8b87a1f9b34e22a63142691ed0dbafd2ea6bac46",
+      "chars": 240,
+      "bytes": 142461,
+      "seconds": 23.74
+    },
+    "serena/pt/b_respiro_2": {
+      "textSha256": "b0e1fc4e02884003cfb01d887d4b1ba3a9c98755e695f431307e2f69c27bc603",
+      "chars": 245,
+      "bytes": 129933,
+      "seconds": 21.65
+    },
+    "serena/pt/b_viagem_1": {
+      "textSha256": "0e6aec96c3498cc77604626887353bcda8e6b22b5bf091f27881f0077560d664",
+      "chars": 821,
+      "bytes": 394461,
+      "seconds": 65.74
+    },
+    "serena/pt/b_viagem_2": {
+      "textSha256": "b1330c7a652e8926d2400bd7ae5c939fd0fc4feae8c4997ea9861c53d24ff747",
+      "chars": 819,
+      "bytes": 389997,
+      "seconds": 64.99
+    },
+    "serena/pt/b_viagem_3": {
+      "textSha256": "830452886108febbaab1b9a8623734a3e7aef0ca6ebbf46b7616fabe0cab0a6a",
+      "chars": 809,
+      "bytes": 385533,
+      "seconds": 64.25
     },
     "serena/pt/breath": {
       "textSha256": "23755181ecb709b0cdcc4a5502cc2dafc75c666f72afa58178f0d147c964daa0",
