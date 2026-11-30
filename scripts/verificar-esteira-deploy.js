@@ -623,8 +623,26 @@ test('authoritative deploy pipeline gates, authenticates, validates and promotes
   assert.ok(!/console\.(?:log|error)\([^\n]*accessToken/.test(deploySource));
   assert.match(
     deploySource,
-    /SERVER_UTIL_FILES = \['profileSemantics\.js', 'selfDescription\.js'\]/,
+    /SERVER_UTIL_FILES = \['profileSemantics\.js', 'selfDescription\.js', 'dailySession\.js'\]/,
     'utilitarios usados pelas funcoes precisam entrar no pacote da Vercel'
+  );
+  // every utils/ file an API function requires (and the utils those require) goes into the package
+  const serverUtils = JSON.parse(deploySource.match(/SERVER_UTIL_FILES = (\[[^\]]*\])/)[1].replace(/'/g, '"'));
+  const requiredUtils = new Set();
+  const collectUtils = (source, pattern) => {
+    for (const [, name] of source.matchAll(pattern)) requiredUtils.add(name.endsWith('.js') ? name : `${name}.js`);
+  };
+  for (const name of fs.readdirSync(path.join(root, 'api')).filter((file) => file.endsWith('.js'))) {
+    collectUtils(fs.readFileSync(path.join(root, 'api', name), 'utf8'), /require\('\.\.\/utils\/([\w.-]+)'\)/g);
+  }
+  for (const name of serverUtils) {
+    collectUtils(fs.readFileSync(path.join(root, 'utils', name), 'utf8'), /require\('\.\/([\w.-]+)'\)/g);
+  }
+  assert.ok(requiredUtils.has('dailySession.js'), 'a sessao diaria do servidor le utils/dailySession.js');
+  assert.deepStrictEqual(
+    [...requiredUtils].filter((name) => !serverUtils.includes(name)),
+    [],
+    'utilitario exigido por uma funcao da API ficou fora do pacote da Vercel'
   );
   assert.match(deploySource, /fs\.copyFileSync\(source, path\.join\(utilsTarget, name\)\)/);
   assert.match(

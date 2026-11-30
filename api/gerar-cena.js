@@ -8,6 +8,7 @@ const CELESTE_KNOWLEDGE = require('../knowledge/celeste-core-v2.json');
 const { interpretSelfDescription } = require('../utils/selfDescription');
 const { homeInLanguage, isNonInformativeProfileAnswer } = require('../utils/profileSemantics');
 const { VOICE_AND_TEXT_CONSENT_VERSIONS } = require('../constants/cloudConsent');
+const { DAILY_TEXT_LIMITS, careDailyTexts } = require('../utils/dailySession');
 
 const DEFAULT_MODEL = 'gemini-3.7-flash';
 const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -68,6 +69,10 @@ const SCENE_RETRY_MAX_OUTPUT_TOKENS = 8_192 - PROVIDER_THINKING_ALLOWANCE;
 const JOURNEY_SUITE_PROVIDER_MAX_OUTPUT_TOKENS = 12_288 - PROVIDER_THINKING_ALLOWANCE;
 const JOURNEY_SUITE_RETRY_MAX_OUTPUT_TOKENS = 16_384 - PROVIDER_THINKING_ALLOWANCE;
 const PROVIDER_MAX_OUTPUT_TOKENS = JOURNEY_SUITE_RETRY_MAX_OUTPUT_TOKENS;
+// 1.0.3 daily session (spec 7): same door and quota as the scene (scene, 4 units); the answer asked for is at most
+// 2,048 tokens, thinking included, and its truncation retry stays there too.
+const DAILY_SESSION_VERSION = celestePrompts.DAILY_SESSION_PROMPT_VERSION;
+const DAILY_SESSION_MAX_OUTPUT_TOKENS = 2_048 - PROVIDER_THINKING_ALLOWANCE;
 // answer + one truncation retry + one quality repair, per part
 const PROVIDER_PART_CALLS = 3;
 const JOURNEY_CATEGORIES = ['Love', 'Wealth', 'Career', 'Health', 'Confidence', 'Peace'];
@@ -653,7 +658,7 @@ function sanitizePreserveVisualBriefs(list) {
   return { value };
 }
 
-function validateInput(body) {
+function consentRefusal(body) {
   if (body.cloudConsent !== true) return { error: 'cloud_consent_required', status: 403 };
   if (!VOICE_AND_TEXT_CONSENT_VERSIONS.includes(body.cloudConsentVersion)) {
     return { error: 'cloud_consent_required', status: 403 };
@@ -662,6 +667,56 @@ function validateInput(body) {
     return { error: 'adult_confirmation_required', status: 403 };
   }
   if (body.adultConfirmed !== true) return { error: 'adult_confirmation_required', status: 403 };
+  return null;
+}
+
+// The daily session's request (spec 7). Her check-in is checked here for risk words, in either language (she may
+// write in the other one): care -> the fixed welcome text, with no provider call.
+function validateDailySessionInput(body) {
+  const refusal = consentRefusal(body);
+  if (refusal) return refusal;
+  if (body.lang !== 'pt' && body.lang !== 'en') return { error: 'language_invalid', status: 400 };
+  const desire = typeof body.desire === 'string' && !rawTextIsTooLong(body.desire, 500) ? cleanText(body.desire, 500) : '';
+  if (desire.length < 2) return { error: 'desire_invalid', status: 400 };
+  const profile = sanitizeProfile(body.profile, body.lang);
+  if (profile.error) return { error: profile.error, status: 400 };
+
+  const invalid = { error: 'daily_session_invalid', status: 400 };
+  const text = (value, max) => (typeof value === 'string' && !rawTextIsTooLong(value, max) ? cleanText(value, max) : null);
+  const optional = (value, max) => (value === undefined || value === null ? '' : text(value, max));
+  const journey = body.journey === undefined || body.journey === null ? {} : body.journey;
+  if (!isPlainObject(journey)) return invalid;
+  const sceneTitle = optional(body.sceneTitle, 160);
+  const theme = optional(journey.theme, 120);
+  const action = optional(journey.action, 200);
+  let checkin = '';
+  if (body.checkin !== undefined && body.checkin !== null) {
+    checkin = isPlainObject(body.checkin) ? text(body.checkin.text, DAILY_TEXT_LIMITS.checkin) : null;
+  }
+  const used = body.usedAffirmations === undefined ? [] : body.usedAffirmations;
+  const usedAffirmations = Array.isArray(used) && used.length <= 6 ? used.map((item) => text(item, 300)) : [null];
+  if ([sceneTitle, theme, action, checkin, ...usedAffirmations].includes(null) || !boundedInteger(body.number, 1, 100_000)) {
+    return invalid;
+  }
+  return {
+    value: {
+      task: 'daily_session',
+      lang: body.lang,
+      desire,
+      sceneTitle,
+      profile: profile.value,
+      journey: { theme, action },
+      checkin,
+      usedAffirmations: usedAffirmations.filter(Boolean),
+      number: body.number,
+      care: Boolean(checkin) && (celestePrompts.CARE_SIGNALS.pt.test(checkin) || celestePrompts.CARE_SIGNALS.en.test(checkin)),
+    },
+  };
+}
+
+function validateInput(body) {
+  const refusal = consentRefusal(body);
+  if (refusal) return refusal;
   if (typeof body.desire !== 'string' || rawTextIsTooLong(body.desire, 500)) {
     return { error: 'desire_invalid', status: 400 };
   }
@@ -1090,6 +1145,55 @@ function buildLongSuiteTextSpec(input, kind, repairInstruction = '', maxOutputTo
     maxOutputTokens: Number.isInteger(maxOutputTokens)
       ? Math.min(PROVIDER_MAX_OUTPUT_TOKENS, Math.max(floor, maxOutputTokens))
       : floor,
+  };
+}
+
+const DAILY_SESSION_SCHEMA = {
+  type: 'OBJECT',
+  required: ['recognition', 'affirmations', 'closing', 'care'],
+  properties: {
+    recognition: { type: 'STRING', description: 'What she shared, recognized with warmth, ending on her desire.' },
+    affirmations: {
+      type: 'ARRAY',
+      minItems: 3,
+      maxItems: 3,
+      items: { type: 'STRING' },
+      description: 'Three first-person affirmations in the present tense.',
+    },
+    closing: { type: 'STRING', description: 'Her worth tied to one small gesture of today.' },
+    care: { type: 'BOOLEAN', description: 'True when the check-in suggests she may be in danger.' },
+  },
+};
+
+// The copy rules of api/_celeste-prompts.js, the knowledge base's honesty lines and the source rules. Her data goes
+// only in the user JSON. The same 2,048 tokens on every call (a truncation retry only adds "keep reasoning brief").
+function buildDailySessionTextSpec(input, repairInstruction = '') {
+  const system = [
+    ...celestePrompts.dailySessionInstructions(input),
+    ...buildKnowledgeInstructions('scene', input).filter((line) =>
+      /^(Controlled knowledge base|Editorial rules|Forbidden claims):/.test(line)
+    ),
+    ...SOURCE_RULES,
+    NO_PROMISES,
+    'Return JSON that follows the response schema and nothing else.',
+  ].join('\n');
+  return {
+    operation: 'daily_session',
+    system: withRepair(system, repairInstruction),
+    user: JSON.stringify({
+      task: 'write_daily_session',
+      language: input.lang === 'pt' ? 'Brazilian Portuguese' : 'English',
+      desire: input.desire,
+      sceneTitle: input.sceneTitle,
+      profile: input.profile,
+      journey: input.journey,
+      checkin: input.checkin ? { text: input.checkin } : null,
+      usedAffirmations: input.usedAffirmations,
+      number: input.number,
+    }),
+    schema: DAILY_SESSION_SCHEMA,
+    schemaName: 'celeste_daily_session',
+    maxOutputTokens: DAILY_SESSION_MAX_OUTPUT_TOKENS,
   };
 }
 
@@ -1550,6 +1654,39 @@ function mergeLongSuite(visions, affirmations) {
   return { version: JOURNEY_SUITE_VERSION_V2, visions, affirmations };
 }
 
+function dailySessionResponse({ recognition, affirmations, closing }, care) {
+  return { version: DAILY_SESSION_VERSION, recognition, affirmations, closing, care };
+}
+
+// Limits of utils/dailySession.js, first person and present tense, UNSAFE_OUTPUT, and no affirmation she already
+// heard. A care: true from the model becomes the fixed welcome text, never its own words.
+function validateDailySession(raw, input) {
+  const refuse = (reason) => new GenerationError('invalid_generation', undefined, `daily:${reason}`);
+  if (!isPlainObject(raw)) throw refuse('not_object');
+  if (typeof raw.care !== 'boolean') throw refuse('care_not_boolean');
+  if (raw.care) return dailySessionResponse(careDailyTexts(input.lang), true);
+  const text = (value, [min, max], field) => {
+    if (typeof value !== 'string') throw refuse(`${field}_missing`);
+    const cleaned = cleanText(value, max);
+    if (cleaned.length < min || value.trim().length > max) throw refuse(`${field}_length`);
+    return cleaned;
+  };
+  const recognition = text(raw.recognition, DAILY_TEXT_LIMITS.recognition, 'recognition');
+  if (!Array.isArray(raw.affirmations) || raw.affirmations.length !== 3) throw refuse('affirmations_not_three');
+  const affirmations = raw.affirmations.map((item) => text(item, DAILY_TEXT_LIMITS.affirmation, 'affirmation'));
+  const closing = text(raw.closing, DAILY_TEXT_LIMITS.closing, 'closing');
+  if (UNSAFE_OUTPUT.some((pattern) => pattern.test([recognition, ...affirmations, closing].join(' ')))) {
+    throw refuse('unsafe_claim');
+  }
+  const heard = new Set(input.usedAffirmations.map(comparisonText));
+  for (const affirmation of affirmations) {
+    if (journeyAffirmationBreaksRules(affirmation, '', input.lang)) throw refuse('affirmation_rules');
+    if (heard.has(comparisonText(affirmation))) throw refuse('repeats_used_affirmation');
+    heard.add(comparisonText(affirmation));
+  }
+  return dailySessionResponse({ recognition, affirmations, closing }, false);
+}
+
 function validateGeneratedOutput(raw, input) {
   const scene = validateGeneratedScene(raw, input);
   return {
@@ -1825,7 +1962,9 @@ async function handler(req, res) {
 
   const parsedBody = parseBody(req);
   if (parsedBody.error) return sendJson(res, parsedBody.status, parsedBody.error);
-  const validated = validateInput(parsedBody.body);
+  // 1.0.3: the daily session is a mode of this route, through the same door and quota (scene, 4 units)
+  const daily = parsedBody.body.task === 'daily_session';
+  const validated = daily ? validateDailySessionInput(parsedBody.body) : validateInput(parsedBody.body);
   if (validated.error) return sendJson(res, validated.status, validated.error);
   // The Android app writes the Anchor Scene, new scenes and the 6+6 suite; the Living Mirror (a chapter that
   // continues the scene) stays on the website. Refused before any Google, identity, quota or provider call.
@@ -1837,7 +1976,8 @@ async function handler(req, res) {
   const apiKey = cleanText(process.env.GEMINI_API_KEY || '', 512);
   const textProvidersReady = textProvider.hasConfiguredProvider();
   const geminiReady = Boolean(apiKey) && process.env.GEMINI_PAID_DATA_TERMS_ACCEPTED === '1';
-  if (!textProvidersReady && !geminiReady) {
+  // the daily session never falls to Gemini: the privacy page names only Anthropic and OpenAI for it
+  if (!textProvidersReady && (daily || !geminiReady)) {
     return sendJson(res, 503, 'generation_not_configured');
   }
 
@@ -1846,6 +1986,11 @@ async function handler(req, res) {
     units: validated.value.includeJourneySuite ? JOURNEY_SUITE_UNITS : SCENE_UNITS,
   });
   if (!access.ok) return sendJson(res, access.status, access.error);
+  // a risk signal in her check-in: the fixed welcome text, with no provider call and no quota spent
+  if (daily && validated.value.care) {
+    await paidAccess.releasePaidRequest(access).catch(() => {});
+    return res.status(200).json({ dailySession: dailySessionResponse(careDailyTexts(validated.value.lang), true) });
+  }
   const committedAccess = await paidAccess.commitPaidRequest(access);
   if (!committedAccess.ok) {
     await paidAccess.releasePaidRequest(access).catch(() => {});
@@ -1856,6 +2001,13 @@ async function handler(req, res) {
   const model = /^[a-zA-Z0-9._-]+$/.test(configuredModel) ? configuredModel : DEFAULT_MODEL;
   const seed = deterministicSeed(validated.value);
   try {
+    if (daily) {
+      const { value } = await generateProviderPart({
+        spec: (repair) => buildDailySessionTextSpec(validated.value, repair),
+        validate: (data) => validateDailySession(data, validated.value),
+      }, generationDeadline);
+      return res.status(200).json({ dailySession: value });
+    }
     let scene;
     let journeySuite;
     let responseSeed = seed;
@@ -1939,6 +2091,7 @@ module.exports = handler;
 module.exports.default = handler;
 module.exports.handler = handler;
 module.exports._internals = {
+  buildDailySessionTextSpec,
   buildGeminiRequest,
   buildJourneySuiteTextSpec,
   buildKnowledgeInstructions,
@@ -1953,6 +2106,8 @@ module.exports._internals = {
   sanitizeContinuity,
   sanitizeProfile,
   responseSchema,
+  validateDailySession,
+  validateDailySessionInput,
   validateGeneratedScene,
   validateGeneratedJourneySuite,
   validateGeneratedOutput,

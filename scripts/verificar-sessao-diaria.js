@@ -464,4 +464,146 @@ assert.deepStrictEqual(one({ type: 'bed_time', seconds: 60 }), [{ type: 'done' }
 assert.deepStrictEqual(one({ type: 'bed_time', seconds: 90 }), [], 'done uma vez só');
 assert.deepStrictEqual(stepper([])({ type: 'start' }), [{ type: 'done' }], 'sem itens: done na hora');
 
-console.log('sessao diaria: ok (regra do dia, linha do tempo, motor)');
+// ---------- Geração diária no app (Tarefa 10, spec 7): pedido, queda para o aparelho e no máximo 3 tentativas ----------
+const {
+  MAX_DAILY_SESSION_ATTEMPTS,
+  buildDailySessionRequest,
+  mayRequestDailySession,
+  requestDailySession,
+  settleDailySessionTexts,
+} = load('services/generateDailySession.js');
+const { CLOUD_CONSENT_VERSION } = load('constants/cloudConsent.js');
+
+async function dailyGeneration() {
+  assert.strictEqual(MAX_DAILY_SESSION_ATTEMPTS, 3, 'no máximo 3 tentativas por sessão');
+  const PROFILE = {
+    name: 'Ana',
+    aboutYou: 'curiosa e criativa, conversei com Joaquim sobre isso',
+    whyMatters: 'ter tempo para quem eu amo',
+    kids: [{ name: 'Joaquim' }],
+    cloudPersonalization: true,
+    cloudAdultConfirmed: true,
+    cloudConsentVersion: CLOUD_CONSENT_VERSION,
+  };
+  const used = [...Array(8)].map((_, i) => `Eu sigo firme no meu caminho, passo ${i}, com calma e presença.`);
+  const input = {
+    profile: PROFILE,
+    lang: 'pt',
+    desire: 'Minha casa clara perto do mar',
+    sceneTitle: 'Minha casa clara perto do mar',
+    journey,
+    checkinText: `Hoje falei com Joaquim e consegui descansar ${'um pouco '.repeat(80)}`,
+    usedAffirmations: used,
+    number: 2,
+  };
+  const request = buildDailySessionRequest(input);
+  assert.deepStrictEqual(
+    Object.keys(request).sort(),
+    ['adultConfirmed', 'checkin', 'cloudConsent', 'cloudConsentVersion', 'desire', 'journey', 'lang', 'number', 'profile', 'sceneTitle', 'task', 'usedAffirmations'],
+    'o pedido leva só o contrato e o consentimento'
+  );
+  assert.strictEqual(request.task, 'daily_session');
+  assert.ok(request.cloudConsent === true && request.adultConfirmed === true && request.cloudConsentVersion === CLOUD_CONSENT_VERSION, 'consentimento atual e maior de idade');
+  assert.ok(request.checkin.text.length <= 600 && request.checkin.text.startsWith('Hoje falei com'), 'check-in cortado em 600');
+  assert.ok(!JSON.stringify(request).includes('Joaquim'), 'o nome de outra pessoa nunca sai do aparelho');
+  assert.deepStrictEqual(Object.keys(request.profile).sort(), ['aboutYou', 'name', 'whyMatters'], 'só as respostas reduzidas do onboarding');
+  assert.deepStrictEqual(request.usedAffirmations, used.slice(-6), 'as 6 últimas afirmações');
+  assert.deepStrictEqual(request.journey, { theme: journey.theme.title.pt, action: journey.day.action.pt }, 'tema e micro-ação da semana');
+  assert.strictEqual(request.number, 2);
+  assert.strictEqual(buildDailySessionRequest({ ...input, checkinText: '   ' }).checkin, null, 'sessão 1: sem check-in');
+  assert.strictEqual(buildDailySessionRequest({ ...input, profile: { ...PROFILE, cloudPersonalization: false } }), null, 'sem consentimento: nada sai');
+  assert.strictEqual(buildDailySessionRequest({ ...input, profile: { ...PROFILE, age: 'under18' } }), null, 'menor de idade: nada sai');
+
+  const sent = [];
+  const reply = (status, body) => async (url, options) => {
+    sent.push({ url, body: JSON.parse(options.body) });
+    return { ok: status >= 200 && status < 300, status, json: async () => body };
+  };
+  const failing = reply(502, { error: 'invalid_generation' });
+  const AI = {
+    version: 'celeste-daily-session-v1',
+    recognition: TEXT_SETS.maximos.recognition,
+    affirmations: TEXT_SETS.maximos.affirmations,
+    closing: TEXT_SETS.maximos.closing,
+    care: false,
+  };
+
+  // Provedor falhando: os textos do aparelho na hora e UMA nova tentativa agendada.
+  const answeredDs = answerCheckin(markHeard(createDailySession(TEXTS), DAY), { day: DAY, text: input.checkinText, via: 'text' }).ds;
+  const firstTry = await requestDailySession(request, { fetchImpl: failing });
+  assert.deepStrictEqual(firstTry, { ok: false, error: 'invalid_generation' }, 'falha do servidor volta como erro, sem lançar');
+  const settled = settleDailySessionTexts({ consent: true, result: firstTry, previous: null, input });
+  assert.strictEqual(settled.retry, true, 'falhou: uma nova tentativa agendada');
+  let ds = attachNext(answeredDs, settled.texts);
+  assert.strictEqual(ds.next.texts.source, 'local', 'falhou: next.texts.source === local');
+  const local = localDailyTexts({ desire: input.desire, lang: 'pt', checkinText: input.checkinText, journeyAction: journey.day.action.pt, usedAffirmations: used.slice(-6), number: 2 });
+  for (const key of ['recognition', 'affirmations', 'closing']) assert.deepStrictEqual(ds.next.texts[key], local[key], `falhou: ${key} dos modelos locais`);
+  assert.strictEqual(sent[0].url.endsWith('/api/gerar-cena'), true, 'a mesma rota paga da cena');
+  assert.deepStrictEqual(sent[0].body, request, 'o corpo é o pedido montado, sem mais nada');
+
+  // Aberturas seguintes (o estado relido do armazenamento): no máximo 3 tentativas, a 4ª nunca acontece.
+  for (let opening = 0; opening < 10; opening += 1) {
+    const stored = normalizeDailySession(JSON.parse(JSON.stringify(ds)));
+    if (!mayRequestDailySession({ consent: true, heard: false, texts: stored.next.texts })) continue;
+    const result = await requestDailySession(request, { fetchImpl: failing });
+    ds = attachNext(stored, settleDailySessionTexts({ consent: true, result, previous: stored.next.texts, input }).texts);
+  }
+  assert.strictEqual(sent.length, 3, `3 tentativas por sessão, nunca 4 (foram ${sent.length})`);
+  const capped = normalizeDailySession(JSON.parse(JSON.stringify(ds)));
+  assert.strictEqual(capped.next.texts.source, 'local', 'depois de 3 falhas fica o texto do aparelho');
+  assert.strictEqual(mayRequestDailySession({ consent: true, heard: false, texts: capped.next.texts }), false, 'a 4ª tentativa não acontece');
+  assert.strictEqual(settleDailySessionTexts({ consent: true, result: { ok: false, error: 'x' }, previous: capped.next.texts, input }).retry, false, 'na 3ª falha nenhuma outra agendada');
+
+  // A IA responde na 2ª tentativa: troca os textos e para de tentar.
+  sent.length = 0;
+  const once = settleDailySessionTexts({ consent: true, result: await requestDailySession(request, { fetchImpl: failing }), previous: null, input });
+  const ok = await requestDailySession(request, { fetchImpl: reply(200, { dailySession: AI }) });
+  assert.deepStrictEqual(ok, {
+    ok: true,
+    texts: { recognition: AI.recognition, affirmations: AI.affirmations, closing: AI.closing, lang: 'pt', source: 'ai', care: false },
+  });
+  const second = settleDailySessionTexts({ consent: true, result: ok, previous: once.texts, input });
+  assert.strictEqual(second.retry, false, 'IA chegou: nenhuma nova tentativa');
+  assert.strictEqual(second.texts.source, 'ai');
+  assert.strictEqual(mayRequestDailySession({ consent: true, heard: false, texts: second.texts }), false, 'texto da IA não pede de novo');
+  assert.strictEqual(settleDailySessionTexts({ consent: true, result: undefined, previous: second.texts, input }).texts, second.texts, 'sem resposta nova, o texto guardado fica');
+  assert.strictEqual(mayRequestDailySession({ consent: true, heard: true, texts: once.texts }), false, 'sessão já ouvida: não tenta mais');
+  // Cuidado vindo do servidor: o texto fixo, marcado.
+  const careTexts = localDailyTexts({ lang: 'pt', checkinText: 'quero sumir' });
+  const care = await requestDailySession(request, { fetchImpl: reply(200, { dailySession: { version: AI.version, recognition: careTexts.recognition, affirmations: careTexts.affirmations, closing: careTexts.closing, care: true } }) });
+  assert.strictEqual(care.ok && care.texts.care, true, 'care: true chega ao app');
+
+  // Resposta fora do contrato, rede caída, pedido cancelado: erro, nunca lança.
+  for (const [label, fetchImpl, error] of [
+    ['versão errada', reply(200, { dailySession: { ...AI, version: 'v0' } }), 'invalid_response'],
+    ['reconhecimento de 321', reply(200, { dailySession: { ...AI, recognition: 'a'.repeat(321) } }), 'invalid_response'],
+    ['duas afirmações', reply(200, { dailySession: { ...AI, affirmations: AI.affirmations.slice(0, 2) } }), 'invalid_response'],
+    ['care ausente', reply(200, { dailySession: { ...AI, care: undefined } }), 'invalid_response'],
+    ['sem código', reply(503, null), 'daily_api_503'],
+    ['rede', async () => { throw new TypeError('Network request failed'); }, 'network'],
+    ['cancelado', async () => { throw Object.assign(new Error('aborted'), { name: 'AbortError' }); }, 'aborted'],
+  ]) {
+    assert.deepStrictEqual(await requestDailySession(request, { fetchImpl }), { ok: false, error }, label);
+  }
+  const aborted = new AbortController();
+  aborted.abort();
+  let seenSignal = null;
+  await requestDailySession(request, { signal: aborted.signal, fetchImpl: async (url, options) => { seenSignal = options.signal; throw Object.assign(new Error('aborted'), { name: 'AbortError' }); } });
+  assert.strictEqual(seenSignal && seenSignal.aborted, true, 'o signal de quem chama cancela o pedido');
+
+  // Sem consentimento: nenhum pedido, textos do aparelho, nenhuma tentativa agendada.
+  sent.length = 0;
+  assert.deepStrictEqual(await requestDailySession(null, { fetchImpl: failing }), { ok: false, error: 'cloud_consent_required' });
+  assert.strictEqual(sent.length, 0, 'sem consentimento nada sai do aparelho');
+  const offline = settleDailySessionTexts({ consent: false, result: undefined, previous: null, input });
+  assert.deepStrictEqual([offline.texts.source, offline.retry], ['local', false], 'sem consentimento: local, sem nova tentativa');
+  assert.strictEqual(mayRequestDailySession({ consent: false, heard: false, texts: offline.texts }), false);
+}
+
+dailyGeneration().then(
+  () => console.log('sessao diaria: ok (regra do dia, linha do tempo, motor, geracao diaria no app)'),
+  (error) => {
+    console.error(error);
+    process.exit(1);
+  }
+);

@@ -228,6 +228,13 @@ const BANKS = {
 const fill = (template, values) => template.replace(/\{(\w)\}/g, (_, key) => values[key] || '');
 const join = (...parts) => parts.filter(Boolean).join(' ');
 
+// The fixed welcome text (spec 4, "Cuidado"): no encouragement, no advice. The server returns it too (care: true).
+function careDailyTexts(lang) {
+  const locale = lang === 'en' ? 'en' : 'pt';
+  const { care } = BANKS[locale];
+  return { ...care, affirmations: [...care.affirmations], lang: locale, source: 'local', care: true };
+}
+
 // The three personal texts of a session without the AI: deterministic by `number` (same session, same texts), from
 // her desire, her check-in word and the week's micro-action. Same contract as the AI (DAILY_TEXT_LIMITS).
 function localDailyTexts({ desire, lang, checkinText, journeyAction, usedAffirmations, number } = {}) {
@@ -235,9 +242,7 @@ function localDailyTexts({ desire, lang, checkinText, journeyAction, usedAffirma
   const bank = BANKS[locale];
   const n = Number.isFinite(number) ? Math.abs(Math.floor(number)) : 1;
   const checkin = clean(checkinText, DAILY_TEXT_LIMITS.checkin);
-  if (checkin && CARE_SIGNALS[locale].test(checkin)) {
-    return { ...bank.care, affirmations: [...bank.care.affirmations], lang: locale, source: 'local', care: true };
-  }
+  if (checkin && CARE_SIGNALS[locale].test(checkin)) return careDailyTexts(locale);
   const [recognitionMin, recognitionMax] = DAILY_TEXT_LIMITS.recognition;
   const ownDesire = clean(desire, 240).replace(/[.!?;,:\s]+$/, '');
   const word = checkin ? herWord(checkin, locale) : '';
@@ -384,6 +389,7 @@ module.exports = {
   DAILY_TEXT_LIMITS,
   answerCheckin,
   attachNext,
+  careDailyTexts,
   createDailySession,
   localDailyTexts,
   markHeard,
