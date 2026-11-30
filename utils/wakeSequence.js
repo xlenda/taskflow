@@ -4,6 +4,7 @@ import {
   anchorManifestationForState,
   personalJourneyItemsForState,
   personalVisionOptionsForState,
+  stripFutureFrame,
 } from './personalJourney';
 
 export const WAKE_SEQUENCE_MAX = 6;
@@ -52,7 +53,9 @@ export function wakeSequenceOptionsForState(state, lang) {
     const kind = kindForId(option.id);
     const detail = details.get(option.id) || {};
     // Anchor Scene and visions narrate the whole story; affirmations, the phrase.
-    const story = kind !== 'affirmation' && detail.story;
+    // Old visions (format 1) open with the fixed future frame; the wake-up and the alarm hear them without it.
+    const story =
+      kind === 'vision' ? detail.story && stripFutureFrame(detail.story, detail.lang || lang) : kind !== 'affirmation' && detail.story;
     return {
       kind,
       id: option.id,

@@ -354,6 +354,22 @@ for (const [name, source] of [['Visões', visionsScreen], ['Afirmações', affir
   assert.match(source, /<CelesteWritesButton /, `${name}: oferece deixar a Celeste escrever`);
 }
 
+// a sequência do despertar (e o som do alarme, que é o 1º item) ouve a visão antiga sem a moldura
+for (const lang of ['pt', 'en']) {
+  const oldWakeState = {
+    lang,
+    anchorSceneId: manifestationId,
+    manifestations: [{ id: manifestationId, journeySuiteByLang: { pt: oldSuite('pt'), en: oldSuite('en') } }],
+    morningRitual: { reminderEnabled: false, wakeCustomText: '', entries: [], wakeSequence: [] },
+  };
+  const wakeVisions = wakeSequence.wakeSequenceOptionsForState(oldWakeState, lang).filter((item) => item.kind === 'vision');
+  assert.ok(wakeVisions.length > 0, `despertar ${lang}: há visões para escolher`);
+  wakeVisions.forEach((item) => {
+    assert.ok(item.text && item.text.length > 10, `despertar ${lang}: visão com texto`);
+    assert.doesNotMatch(item.text, /Imagine uma possibilidade|Imagine one possibility/i, `despertar ${lang}: visão antiga sem a moldura`);
+  });
+}
+
 console.log(
   'OK: frases sincronizadas, duas imagens, edicao, Proximo, share 9:16, textos longos e despertador a um toque verificados'
 );
