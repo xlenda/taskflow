@@ -8,7 +8,8 @@ const { transformSync } = require('@babel/core');
 const provider = require('../api/_text-provider');
 const sceneEndpoint = require('../api/gerar-cena');
 const { CLOUD_CONSENT_VERSION } = require('../constants/cloudConsent');
-const { JOURNEY_CATEGORIES, createPersonalContentSuite } = require('../utils/personalContentSuite');
+// the frozen v2 local generator still writes the server's format 1 (future frame): a valid AI suite stand-in
+const { JOURNEY_CATEGORIES, createPersonalContentSuite } = require('../utils/personalContentSuiteV2');
 
 function loadExpoModule(relativePath) {
   const file = path.join(__dirname, '..', relativePath);

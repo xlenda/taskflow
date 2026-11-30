@@ -1622,7 +1622,8 @@ async function main() {
     // 5b) o caminho inteiro no Android: AppContext → generatePersonalizedScene → celesteApiSession (sessão, token do
     //     Google amarrado à operação 'scene' e ao corpo) → servidor; a resposta vira a cena e a suíte da Âncora
     const remoteStory = 'Imagine a maré baixando devagar enquanto você escolhe, sem pressa, o próximo gesto possível.';
-    const localSuite = createPersonalContentSuite({ desire: anchorTitle, profile: { name: 'Ana' }, lang: 'pt' });
+    // a suite da v2 congelada tem o formato 1 do servidor (com a moldura): faz as vezes da resposta da IA
+    const localSuite = require('../utils/personalContentSuiteV2').createPersonalContentSuite({ desire: anchorTitle, profile: { name: 'Ana' }, lang: 'pt' });
     const remoteSuite = {
       ...localSuite,
       visions: localSuite.visions.map((item) => ({ ...item, title: `IA: ${item.title}` })),
@@ -1950,7 +1951,7 @@ async function main() {
     await kept.context().addManifestation({ title: 'Uma rotina criativa', category: 'Career', lang: 'pt' });
     await settle(kept.provider);
     const freshItem = kept.context().state.manifestations.find((item) => item.title === 'Uma rotina criativa');
-    assert.strictEqual(freshItem.journeySuiteByLang.localVersion, 2, 'a manifestação nova nasce com os bancos novos');
+    assert.strictEqual(freshItem.journeySuiteByLang.localVersion, 3, 'a manifestação nova nasce com os bancos novos (v3)');
     assert.deepStrictEqual(
       freshItem.journeySuiteByLang.pt.visions.map((item) => item.story),
       createPersonalContentSuite({

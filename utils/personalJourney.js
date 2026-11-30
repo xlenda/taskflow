@@ -4,11 +4,13 @@ const {
   createPersonalContentSuite,
 } = require('./personalContentSuite');
 const { createPersonalContentSuite: createFirstLocalSuite } = require('./personalContentSuiteV1');
+const { createPersonalContentSuite: createSecondLocalSuite } = require('./personalContentSuiteV2');
 
-// The local generator a manifestation's suite was born with: 1 = released until 21/10 (frozen), 2 = the current
-// banks. Existing people keep the texts they know and the image briefs their paid images are keyed on.
-const LOCAL_SUITE_GENERATORS = { 1: createFirstLocalSuite, 2: createPersonalContentSuite };
-const LOCAL_SUITE_VERSION = 2;
+// The local generator a manifestation's suite was born with: 1 = released until 21/10 (frozen), 2 = released until
+// 30/11 (frozen, with the future frame), 3 = the current banks (1.0.3, no frame). Existing people keep the texts they
+// know and the image briefs their paid images are keyed on.
+const LOCAL_SUITE_GENERATORS = { 1: createFirstLocalSuite, 2: createSecondLocalSuite, 3: createPersonalContentSuite };
+const LOCAL_SUITE_VERSION = 3;
 
 const JOURNEY_KINDS = Object.freeze(['vision', 'affirmation']);
 const CATEGORY_ACCENTS = Object.freeze({

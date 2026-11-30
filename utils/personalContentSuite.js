@@ -1,14 +1,16 @@
 const { interpretSelfDescription } = require('./selfDescription');
 const { homeInLanguage, isNonInformativeProfileAnswer } = require('./profileSemantics');
-// The first local generator: suites built before 21/10 keep it (utils/personalJourney.js), and every suite keeps its
-// image directions, so the same answers keep the same image briefs (they key the paid journey images).
+// Local generator v3 (1.0.3, spec 2026-11-30 section 8): visions with no fixed framing, each opening its own way,
+// 110-160 words, copy of warmth and worth inside honest enchantment. Suites born earlier keep their generator
+// (utils/personalJourney.js: v1 and v2 are frozen files). Every suite keeps the first generator's image directions, so
+// the same answers keep the same image briefs (they key the paid journey images).
 const frozen = require('./personalContentSuiteV1');
 
 const { JOURNEY_CATEGORIES, JOURNEY_SUITE_VERSION, itemKey } = frozen;
-const VISION_PREFIX = {
-  pt: 'Imagine uma possibilidade do seu futuro:',
-  en: 'Imagine one possibility in your future:',
-};
+const VISION_WORDS = [110, 160];
+// Room for the server's old frame under its 1.200 cut (format 1 validators and the app's 1.200 trims until Task 12).
+const VISION_MAX_CHARS = 1150;
+const countWords = (text) => text.split(/\s+/).filter(Boolean).length;
 
 function clean(value, max = 400) {
   const source = Array.isArray(value) ? value.join(', ') : value;
@@ -213,9 +215,8 @@ const workStory = (locale, index) => (f) => {
   return line ? line(f) : '';
 };
 
-// Each area has its own titles, openings (the first sentence after the fixed future framing) and cores (what the
-// area means; only some name her direction, so it does not become a tic); her own answers come in quoted, a known
-// chip as a phrase that fits the sentence. Openings never share their first three words across areas.
+// Each area has its own titles and facts: her own answers come in quoted, a known chip as a phrase that fits the
+// sentence. The rest of each vision lives in STORY.
 const BANKS = {
   pt: {
     Love: {
@@ -226,21 +227,6 @@ const BANKS = {
         'O afeto que cabe nos dias comuns',
         'Presença que se escolhe todo dia',
         'Amor sem plateia',
-      ],
-      openings: [
-        'um fim de tarde simples revela que o amor ganhou espaço para presença, conversa e reciprocidade.',
-        'duas xícaras esfriam na mesa porque a conversa ficou boa demais para interromper.',
-        'alguém pergunta como foi o seu dia e espera, de verdade, pela resposta.',
-        'na volta para casa, você percebe que não precisa ensaiar o que vai dizer.',
-        'a mensagem que chega no meio da tarde é curta, mas diz exatamente o que você precisava ouvir.',
-        'o domingo começa devagar, com risada antes do café e nenhuma pressa.',
-        'um abraço demorado na porta resolve mais do que a conversa inteira.',
-      ],
-      cores: [
-        'Não é uma cena perfeita; é a tranquilidade de ouvir e também ter espaço para falar, em escolhas afetivas que respeitam seus limites e seus valores.',
-        'O afeto aqui não pede que você se diminua: há lugar para o seu jeito, os seus limites e o seu tempo.',
-        'Amar, nessa possibilidade, inclui receber cuidado de volta, sem disputa nem cobrança. A vida que você deseja aparece nos gestos pequenos que se repetem.',
-        'Nada precisa ser dramático: a reciprocidade está na escuta, no combinado cumprido e no carinho sem plateia. A direção que você escolheu fica visível em quem você deixa chegar perto.',
       ],
       facts: [
         (f) => (f.partner ? `Aquilo que você pediu numa parceria — “${f.partner}” — deixa de ser lista e vira convivência.` : ''),
@@ -257,21 +243,6 @@ const BANKS = {
         'Uma vida que cabe no que você valoriza',
         'Segurança para dizer sim',
         'Dinheiro a serviço da vida',
-      ],
-      openings: [
-        'você observa uma vida mais organizada, ampla e coerente com o que valoriza.',
-        'o mês vira e a conta fecha com folga, sem aquele aperto no peito de antes.',
-        'a planilha aberta já não assusta; você decide com calma para onde vai cada recurso.',
-        'uma compra adiada por anos acontece sem culpa, porque cabe no plano que você traçou.',
-        'logo cedo, nenhuma conta mental pesa, e sobra espaço para pensar no que importa.',
-        'a reserva de emergência cresce em silêncio, e você dorme melhor por causa dela.',
-        'você paga uma conta antes do vencimento sem precisar conferir o saldo duas vezes.',
-      ],
-      cores: [
-        'Prosperidade aparece como margem para escolher, cuidar e sustentar a vida que você deseja construir. Cada decisão pequena combina liberdade com responsabilidade.',
-        'Dinheiro, aqui, não é vitrine: é tempo, tranquilidade e a chance de dizer sim ao que tem sentido.',
-        'O conforto não vem de exibir, e sim de saber o que é seu e para que serve, no jeito de gastar, guardar e investir em quem você é.',
-        'Há constância nas decisões pequenas e generosidade nas grandes. A direção guardada na sua Cena-Âncora vira critério, não cobrança.',
       ],
       facts: [
         (f) => (f.homeChip ? `A casa lembra a que você imaginou — ${f.homeChip} — com espaço para receber quem chega.` : ''),
@@ -291,21 +262,6 @@ const BANKS = {
         'O crédito que é seu',
         'Competência com calma',
       ],
-      openings: [
-        'você encerra uma tarefa importante e percebe que seu trabalho tem mais clareza, autoria e espaço para respirar.',
-        'alguém cita uma ideia sua numa reunião, e desta vez o crédito fica com quem pensou nela.',
-        'a agenda da manhã guarda um bloco protegido para o que só você sabe fazer.',
-        'o computador fecha no horário, e você leva para casa a sensação de ter feito algo que importa.',
-        'um projeto que começou pequeno ganha corpo, e as pessoas certas começam a perguntar por ele.',
-        'o e-mail que você temia escrever sai claro, firme e gentil.',
-        'uma pessoa que você admira pede a sua opinião sobre um problema difícil.',
-      ],
-      cores: [
-        'A vida imaginada na sua Cena-Âncora não depende de um salto teatral; ela aparece na constância, nas conversas honestas e no que você decide terminar hoje.',
-        'Competência e significado andam juntos: você sabe por que faz o que faz e para quem.',
-        'Não há pressa de provar nada; há trabalho bem feito, limites claros e espaço para crescer. A direção que você escolheu aparece no que você aceita e no que recusa.',
-        'O reconhecimento chega como consequência de um caminho que você sustenta, não como prêmio de sorte.',
-      ],
       facts: [workStory('pt', 0), workStory('pt', 1)],
     },
     Health: {
@@ -316,21 +272,6 @@ const BANKS = {
         'O ritmo que o seu corpo pede',
         'Descanso como parte do caminho',
         'Cuidado sem guerra',
-      ],
-      openings: [
-        'a manhã começa sem guerra com o próprio corpo; há água, ar fresco e um cuidado pequeno que cabe de verdade no dia.',
-        'a escada fica para trás sem pressa, e o fôlego acompanha a conversa.',
-        'o sono chega na hora que o corpo pede, e o despertador já não assusta.',
-        'a caminhada do fim de tarde virou um compromisso que você não quer perder.',
-        'na cozinha, o prato do almoço tem cor, tempo e nenhuma culpa.',
-        'o corpo acorda leve depois de uma noite inteira de sono.',
-        'a garrafa de água vazia no fim do dia conta uma história de cuidado.',
-      ],
-      cores: [
-        'Saúde não aparece como perfeição nem como promessa; aparece como uma relação mais atenta com descanso, movimento e limites, apoiada em escolhas sustentáveis.',
-        'Não se trata de números nem de comparação, e sim de escutar sinais, respeitar pausas e voltar ao cuidado quando sair dele.',
-        'O cuidado é pequeno e possível, por isso continua. A vida que você deseja ganha um ritmo que o seu corpo consegue sustentar.',
-        'Há gentileza no modo como você se trata, nos dias bons e nos difíceis. A direção que você escolheu conta com descanso, movimento e limites.',
       ],
       facts: [
         (f) => (f.lovedOnes ? 'Sobra fôlego para estar presente com quem você ama.' : ''),
@@ -345,21 +286,6 @@ const BANKS = {
         'Um passo do tamanho possível',
         'Voz firme, coração calmo',
       ],
-      openings: [
-        'diante de uma escolha importante, você escuta a insegurança sem entregar a ela a decisão.',
-        'sua mão se levanta na reunião antes de você terminar de ensaiar a frase.',
-        'no caminho até a conversa difícil, a respiração está mais lenta do que o coração.',
-        'um “não” dito com gentileza mostra que o mundo continua de pé.',
-        'a mensagem adiada por semanas sai em dois minutos, do jeito que você pensou.',
-        'você entra na sala, escolhe uma cadeira na frente e fica à vontade nela.',
-        'a opinião que você guardava há tempos finalmente ganha voz, sem pedido de desculpas.',
-      ],
-      cores: [
-        'A confiança surge no gesto de se posicionar, aprender e continuar, sem exigir uma versão impecável de si.',
-        'O medo ainda aparece às vezes, mas não decide por você. Você se apoia no que já atravessou.',
-        'Coragem, aqui, é um passo do tamanho possível, repetido até ficar familiar. A vida que você deseja não espera certeza completa; ela começa no primeiro gesto.',
-        'Você não precisa de aplauso para saber o que vale. A direção guardada na sua Cena-Âncora fala mais alto do que a vontade de agradar.',
-      ],
       facts: [],
     },
     Peace: {
@@ -370,21 +296,6 @@ const BANKS = {
         'O ritmo mais humano',
         'Pausas que sustentam o dia',
         'Calma de verdade',
-      ],
-      openings: [
-        'o dia desacelera o bastante para você distinguir urgência de importância.',
-        'o celular fica em outro cômodo, e a tarde parece mais longa.',
-        'o cheiro do café chega antes da lista de tarefas.',
-        'a janela aberta deixa entrar o barulho da rua, e mesmo assim há silêncio por dentro.',
-        'antes de dormir, nada fica pendurado na cabeça; o que importava foi feito e o resto pode esperar.',
-        'a chuva bate na janela, e você deixa que ela seja a única coisa acontecendo.',
-        'uma tarde sem compromisso se abre, e você não corre para preenchê-la.',
-      ],
-      cores: [
-        'Paz não significa ausência de problemas; significa poder voltar ao corpo, proteger a atenção e escolher o que merece seguir, num ritmo mais humano.',
-        'A calma não depende de tudo estar resolvido; ela nasce de saber o que é seu para carregar.',
-        'Há espaço entre um compromisso e outro, e é nesse espaço que você se escuta. A direção que você escolheu fica clara quando o barulho baixa.',
-        'Descansar deixa de ser prêmio e vira parte do caminho. A vida que você deseja cabe num dia com pausas.',
       ],
       facts: [
         (f) => (f.dreamPlace ? `A atmosfera lembra o lugar que você imagina, “${f.dreamPlace}”, onde a vida tem mais espaço.` : ''),
@@ -405,21 +316,6 @@ const BANKS = {
         'Presence chosen every day',
         'Love without an audience',
       ],
-      openings: [
-        'an ordinary evening shows that love has room for presence, conversation, and reciprocity.',
-        'two cups go cold on the table because the conversation is too good to interrupt.',
-        'someone asks how your day went and truly waits for the answer.',
-        'on the way home, you notice there is no need to rehearse what you will say.',
-        'the message that arrives mid-afternoon is short, but it says exactly what you needed to hear.',
-        'Sunday starts slowly, with laughter before coffee and no rush at all.',
-        'a long hug at the door says more than the whole conversation.',
-      ],
-      cores: [
-        'This is not a perfect scene; it is the relief of listening and also having room to speak, in affectionate choices that respect your boundaries and values.',
-        'Affection here does not ask you to shrink: there is room for your ways, your boundaries, and your timing.',
-        'Love, in this possibility, includes being cared for in return, without contest or pressure. The life you want shows up in small gestures that repeat.',
-        'Nothing needs to be dramatic: reciprocity lives in listening, in kept agreements, and in tenderness without an audience. The direction you chose shows in who you let come close.',
-      ],
       facts: [
         (f) => (f.partner ? `What you asked for in a partnership — “${f.partner}” — stops being a list and becomes daily life.` : ''),
         (f) => (f.partner ? `What you said you seek in love, “${f.partner}”, lives in the simple gestures of the day.` : ''),
@@ -435,21 +331,6 @@ const BANKS = {
         'A life that fits what you value',
         'Security to say yes',
         'Money in service of life',
-      ],
-      openings: [
-        'you notice a life that feels more organized, spacious, and aligned with what you value.',
-        'the month turns and the numbers close with room to spare, without the old tightness in your chest.',
-        'the open spreadsheet no longer scares you; you calmly decide where each resource goes.',
-        'a purchase postponed for years happens without guilt, because it fits the plan you made.',
-        'first thing in the morning, no mental math weighs on you, and there is room to think about what matters.',
-        'the emergency fund grows quietly, and you sleep better because of it.',
-        'you pay a bill before it is due without checking the balance twice.',
-      ],
-      cores: [
-        'Prosperity means having room to choose, care, and sustain the life you want to build. Each small decision joins freedom with responsibility.',
-        'Money here is not a showcase: it is time, calm, and the chance to say yes to what has meaning.',
-        'Comfort does not come from display, but from knowing what is yours and what it is for, in how you spend, save, and invest in who you are.',
-        'There is consistency in small decisions and generosity in big ones. The direction held in your Anchor Scene becomes a criterion, not a demand.',
       ],
       facts: [
         (f) => (f.homeChip ? `The home recalls the one you pictured — ${f.homeChip} — with room to welcome whoever arrives.` : ''),
@@ -469,21 +350,6 @@ const BANKS = {
         'The credit that is yours',
         'Competence with calm',
       ],
-      openings: [
-        'you finish a meaningful task and notice that your work has more clarity, authorship, and breathing room.',
-        'someone quotes one of your ideas in a meeting, and this time the credit stays with the person who had it.',
-        'the morning calendar keeps a protected block for what only you know how to do.',
-        'the laptop closes on time, and you take home the feeling of having done something that matters.',
-        'a project that started small gains shape, and the right people start asking about it.',
-        'the email you dreaded writing goes out clear, firm, and kind.',
-        'someone you admire asks for your opinion on a hard problem.',
-      ],
-      cores: [
-        'The life imagined in your Anchor Scene does not require a dramatic leap; it appears in consistency, honest conversations, and what you decide to finish today.',
-        'Competence and meaning walk together: you know why you do what you do and for whom.',
-        'There is no rush to prove anything; there is good work, clear limits, and room to grow. The direction you chose shows in what you accept and what you decline.',
-        'Recognition comes as a consequence of a path you sustain, not as a lucky prize.',
-      ],
       facts: [workStory('en', 0), workStory('en', 1)],
     },
     Health: {
@@ -494,21 +360,6 @@ const BANKS = {
         'The rhythm your body asks for',
         'Rest as part of the path',
         'Care without a fight',
-      ],
-      openings: [
-        'the morning begins without a fight against your own body; there is water, fresh air, and one small act of care that truly fits the day.',
-        'the stairs pass without hurry, and your breath keeps up with the conversation.',
-        'sleep arrives when the body asks, and the alarm no longer startles you.',
-        'the late-afternoon walk has become an appointment you do not want to miss.',
-        'in the kitchen, lunch has color, time, and no guilt.',
-        'your body wakes up light after a full night of sleep.',
-        'the empty water bottle at the end of the day tells a story of care.',
-      ],
-      cores: [
-        'Health is neither perfection nor a promise; it is a more attentive relationship with rest, movement, and limits, supported by sustainable choices.',
-        'It is not about numbers or comparison, but about hearing signals, respecting pauses, and returning to care whenever you drift.',
-        'The care is small and doable, which is why it lasts. The life you want finds a rhythm your body can sustain.',
-        'There is kindness in the way you treat yourself, on good days and hard ones. The direction you chose counts on rest, movement, and limits.',
       ],
       facts: [
         (f) => (f.lovedOnes ? 'There is breath left to be present with the people you love.' : ''),
@@ -523,21 +374,6 @@ const BANKS = {
         'A step that fits',
         'Steady voice, calm heart',
       ],
-      openings: [
-        'faced with an important choice, you hear insecurity without handing it the decision.',
-        'your hand goes up in the meeting before you finish rehearsing the sentence.',
-        'heading into the hard conversation, your breathing is slower than your heartbeat.',
-        'a kind “no” shows you that the world is still standing.',
-        'the message postponed for weeks goes out in two minutes, the way you meant it.',
-        'you walk into the room, pick a seat up front, and settle into it.',
-        'the opinion you had kept to yourself finally finds its voice, with no apology.',
-      ],
-      cores: [
-        'Confidence appears in the act of speaking up, learning, and continuing, without demanding a flawless version of you.',
-        'Fear still shows up sometimes, but it does not decide for you. You lean on what you have already come through.',
-        'Courage here is a step that fits, repeated until it feels familiar. The life you want does not wait for complete certainty; it begins with the first gesture.',
-        'You do not need applause to know what matters. The direction held in your Anchor Scene speaks louder than the urge to please.',
-      ],
       facts: [],
     },
     Peace: {
@@ -549,27 +385,493 @@ const BANKS = {
         'Pauses that hold the day',
         'Real calm',
       ],
-      openings: [
-        'the day slows enough for you to tell urgency from importance.',
-        'the phone stays in another room, and the afternoon feels longer.',
-        'the smell of coffee arrives before the to-do list.',
-        'the open window lets in the noise of the street, and still there is quiet inside.',
-        'before sleep, nothing is left hanging in your mind; what mattered got done and the rest can wait.',
-        'rain taps on the window, and you let it be the only thing happening.',
-        'an afternoon with no plans opens up, and you do not rush to fill it.',
-      ],
-      cores: [
-        'Peace does not mean having no problems; it means returning to your body, protecting your attention, and choosing what deserves to continue, at a more human rhythm.',
-        'Calm does not depend on everything being solved; it comes from knowing what is yours to carry.',
-        'There is space between one commitment and the next, and in that space you hear yourself. The direction you chose becomes clear when the noise drops.',
-        'Rest stops being a reward and becomes part of the path. The life you want fits in a day with pauses.',
-      ],
       facts: [
         (f) => (f.dreamPlace ? `The atmosphere recalls the place you imagine, “${f.dreamPlace}”, where life has more room.` : ''),
         (f) => (f.dreamPlace ? `A little of the place you described, “${f.dreamPlace}”, is in the air of this day.` : ''),
         (f) => (!f.dreamPlace && f.city ? `Even right where you live, “${f.city}”, the day finds a corner of quiet.` : ''),
         (f) => (!f.dreamPlace && f.city ? `Where you live — “${f.city}” — the familiar streets feel less hurried.` : ''),
         (f) => (!f.dreamPlace && !f.city && f.here ? 'Even right where you live now, the day finds a corner of quiet.' : ''),
+      ],
+    },
+  },
+};
+
+// v3 (1.0.3): the vision is a moment she lives, with no fixed framing. Per area: openings (a full first sentence,
+// each of a different kind: a moment of the day, a sound, something in her hands, a line someone says, a place; no
+// two share their first three words across all areas), moments (what she does next), cores (what the area means,
+// honestly), worth (recognition and worthiness as her own value, never tied to a result), closes (the honesty: a
+// possibility, never a prediction, said differently in each area) and more (short extra moments, only when her few
+// answers leave the vision under 110 words).
+const STORY = {
+  pt: {
+    Love: {
+      openings: [
+        'Num fim de tarde comum, a porta se abre e alguém sorri só de ver você chegar.',
+        'A chave gira na fechadura e, do outro lado, uma voz pergunta como foi o seu dia, com vontade de ouvir a resposta.',
+        '“Fica mais um pouco”, alguém diz, e você percebe que não precisa inventar motivo para ficar.',
+        'Suas mãos ajeitam a gola do casaco de alguém antes de sair, num gesto tão natural que ninguém comenta.',
+        'O som de uma risada vem da sala, e você reconhece nele a sua casa.',
+        'Na calçada, voltando a pé com alguém querido, vocês escolhem o caminho mais longo só para a conversa durar.',
+        'Domingo de manhã, ninguém tem pressa, e o silêncio ao lado de quem você ama é confortável, não distante.',
+      ],
+      moments: [
+        'Você conta uma coisa pequena do seu dia e vê que ela importa para alguém, sem precisar enfeitar nada.',
+        'Há espaço para o seu cansaço e para a sua graça, e ninguém pede que você seja menos do que é.',
+        'Você fala do que sente com a voz firme e calma, e a resposta vem com cuidado, não com defesa.',
+        'O carinho circula nos dois sentidos: você oferece e também recebe, sem contar quem deu mais.',
+      ],
+      cores: [
+        'Amor, aqui, não é cena de filme; é presença repetida, escuta de verdade e combinados que ninguém precisa cobrar.',
+        'É um afeto que cabe numa noite qualquer da semana, com louça na pia e conversa boa, e é justamente por isso que parece real.',
+        'Não se trata de achar alguém que complete você, e sim de dividir a vida com quem respeita o que você já é.',
+        'Reciprocidade tem gosto de alívio: você pode baixar a guarda sem medo de se perder dentro da relação.',
+      ],
+      worth: [
+        'Você merece um afeto que acolha quem você é hoje, sem pedir que você se encolha para caber.',
+        'A ternura que você oferece aos outros também pode voltar para você, e aceitar isso não é egoísmo, é respeito por si.',
+        'Seus limites não afastam quem ama você de verdade; eles mostram com clareza o quanto você se respeita.',
+        'Antes de qualquer resposta de fora, você já vale o cuidado que procura, e isso não depende de ninguém confirmar.',
+      ],
+      closes: [
+        'Não é promessa; é um retrato do amor que combina com você, para lembrar o que vale a pena cultivar.',
+        'Guarde essa imagem como um lugar possível, não como previsão: ela ajuda a reconhecer o afeto que respeita você.',
+        'Pode ser assim ou de outro jeito, e em qualquer caso o que você merece continua igual.',
+      ],
+      more: [
+        'A conversa vai e volta sem esforço, e ninguém olha o relógio.',
+        'Você repara em como os ombros descem quando se sente em casa ao lado de alguém.',
+        'Até o silêncio tem calor, porque ninguém precisa preencher cada pausa.',
+      ],
+    },
+    Wealth: {
+      openings: [
+        'No primeiro dia do mês, você abre o aplicativo do banco sem prender a respiração.',
+        'A caneta risca o último item da lista de contas, e o som do papel é quase uma comemoração.',
+        '“Pode deixar que essa eu pago”, você diz, e a frase sai leve, sem cálculo escondido.',
+        'Sábado de manhã, você caminha pela feira escolhendo com calma, sem aquela conta apertada na cabeça.',
+        'Uma notificação do banco chega e, desta vez, já existe um plano esperando por ela.',
+        'Você fecha a porta de casa e passa a mão na parede, reparando em quanto daquele espaço foi escolhido por você.',
+        'Na tela, a reserva que você começou com tão pouco já tem nome, número e propósito.',
+      ],
+      moments: [
+        'Você decide para onde vai cada parte com a calma de quem conhece os próprios números e não tem medo deles.',
+        'Sobra margem para um gosto pequeno e também para guardar, e as duas escolhas convivem sem culpa.',
+        'Você diz sim ao que importa e não ao que só impressiona, e as duas respostas saem tranquilas.',
+        'Você compara, pensa, espera um dia e decide, sem a pressa de quem compra para aliviar um aperto.',
+      ],
+      cores: [
+        'Prosperidade, aqui, tem cara de folga: tempo, escolha e a tranquilidade de saber o que é seu e para que serve.',
+        'Dinheiro não é vitrine nem placar; é ferramenta para sustentar a vida que você valoriza, com responsabilidade e generosidade.',
+        'O conforto não vem de exibir, e sim de decisões pequenas e constantes que você toma mesmo quando ninguém está olhando.',
+        'Cuidar dos recursos vira uma forma de cuidar de você, sem drama e sem promessa de enriquecer depressa.',
+      ],
+      worth: [
+        'Você merece segurança e paz com o dinheiro, e esse merecimento não depende do saldo de hoje.',
+        'A sua dedicação tem valor, e você pode tratar o próprio esforço com o respeito que ele sempre mereceu.',
+        'Você não precisa se justificar por querer uma vida com folga; desejar cuidado não é ganância.',
+        'Cada decisão consciente mostra alguém capaz de cuidar do que é seu, e isso já é motivo de orgulho.',
+      ],
+      closes: [
+        'É uma cena possível, não uma previsão de números, e serve para iluminar a próxima escolha simples.',
+        'Os meses de verdade têm surpresas; esta imagem oferece um jeito mais calmo de decidir, não uma certeza.',
+        'Fica como possibilidade, um lugar para olhar sempre que precisar lembrar por que cuida do que tem.',
+      ],
+      more: [
+        'Os números deixam de ser um susto e viram informação, só isso.',
+        'Há uma calma nova no jeito como você olha para o fim do mês.',
+        'Você percebe que tranquilidade também é uma forma de riqueza.',
+      ],
+    },
+    Career: {
+      openings: [
+        'Alguém lê o que você fez e pergunta, com curiosidade, como você chegou àquela ideia.',
+        'O último ajuste fica pronto, e você se afasta um passo para olhar, com o orgulho quieto de quem caprichou.',
+        '“Isso tem a sua cara”, comentam, e você não desvia do elogio.',
+        'De manhã cedo, antes de qualquer pedido chegar, você reserva uma hora para o que só você sabe fazer.',
+        'O barulho das teclas para de repente: a frase que faltava apareceu, e ela é sua.',
+        'Numa conversa difícil sobre trabalho, você explica o seu ponto com calma, e as pessoas escutam.',
+        'A tarefa que parecia grande demais termina no meio da tarde, e ainda sobra fôlego para o resto do dia.',
+      ],
+      moments: [
+        'Você reconhece no resultado as horas de dedicação que ninguém viu, e desta vez dá crédito a si.',
+        'Você sabe por que faz o que faz e para quem, e isso deixa cada passo mais leve.',
+        'Você pede ajuda quando precisa e oferece a sua quando pode, sem medo de parecer menos capaz.',
+        'O que você aprendeu nos tropeços aparece agora como firmeza, não como cicatriz escondida.',
+      ],
+      cores: [
+        'Competência, aqui, não é pressa de provar nada; é trabalho bem feito, limites claros e espaço para crescer.',
+        'Crescer não exige virar outra pessoa: o que trouxe você até aqui continua valendo, só ganha mais espaço.',
+        'Autoria é isso: colocar o seu jeito no que você entrega e assumir, sem pedir desculpas, que ele tem valor.',
+        'Não há atalho mágico; há constância, conversas honestas e a decisão diária de levar o seu talento a sério.',
+      ],
+      worth: [
+        'O valor do que você faz não começa quando alguém aplaude; ele já está nas horas de cuidado que você coloca em cada detalhe.',
+        'Você merece ocupar espaço com o seu talento, sem diminuir o que sabe para deixar os outros confortáveis.',
+        'Você pode se orgulhar do quanto já andou, inclusive dos desvios e das vezes em que recomeçou.',
+        'A sua experiência conta, até a que não cabe num currículo, e você tem o direito de dizer isso em voz alta.',
+      ],
+      closes: [
+        'Não é previsão de cargo nem de resultado; é um lugar para onde a sua confiança pode voltar.',
+        'Escrita como convite, essa cena está aqui para lembrar o que você já sabe fazer quando a dúvida bater.',
+        'A vida real pode ser diferente, e tudo bem: fica o lembrete de que o seu jeito de trabalhar merece espaço.',
+      ],
+      more: [
+        'Você percebe que fez bem feito, e não precisa que ninguém confirme.',
+        'O cansaço do fim da tarde vem acompanhado de uma satisfação calma.',
+        'Cada detalhe resolvido carrega um pouco da sua paciência.',
+      ],
+    },
+    Health: {
+      openings: [
+        'O despertador toca e, em vez de pular da cama num sobressalto, você se espreguiça devagar.',
+        'Seus pés encontram o chão frio do banheiro, e você respira fundo antes de começar o dia.',
+        'A luz do fim da tarde entra pela janela enquanto você alonga as costas no tapete da sala.',
+        'Na caminhada de volta para casa, você repara no próprio passo, firme e sem pressa.',
+        'O cheiro de comida feita em casa toma a cozinha, e você cozinha sem culpa e sem regra apertada.',
+        '“Você está com uma cara boa”, alguém comenta, e você sabe que é o sono que você tem protegido.',
+        'Às dez da noite, a tela já está desligada, e o corpo entende que é hora de descansar.',
+      ],
+      moments: [
+        'Você escuta o corpo como escutaria alguém que ama: com atenção, sem bronca e sem pressa de resolver tudo.',
+        'O movimento cabe na rotina real, do tamanho possível, e por isso continua.',
+        'Você come, dorme e se move por cuidado, não por castigo, e essa gentileza muda o clima do dia inteiro.',
+        'Nos dias de pouca disposição, você faz menos e não se culpa por isso.',
+      ],
+      cores: [
+        'Saúde, aqui, não é perfeição nem número; é uma relação mais atenta com descanso, movimento e limites.',
+        'O cuidado é pequeno e possível, por isso dura, e voltar a ele depois de um dia ruim faz parte do caminho.',
+        'Não há guerra com o próprio corpo: há escuta, pausa e escolhas que você consegue sustentar.',
+        'Cuidar de si não é luxo nem vaidade; é o que dá base para todo o resto que você ama.',
+      ],
+      worth: [
+        'Você merece descanso sem ter que ganhá-lo com exaustão.',
+        'O seu corpo merece gentileza hoje, exatamente como está, e não só depois de alguma mudança.',
+        'Cuidar de você não tira nada de ninguém; é um jeito de honrar a vida que você carrega.',
+        'Cada pausa que você se permite é uma forma de respeito, não de fraqueza.',
+      ],
+      closes: [
+        'Nada aqui substitui cuidado profissional; é só um retrato do respeito que você pode ter consigo.',
+        'Guarde essa cena como convite, não como meta: ela lembra que o cuidado começa pequeno.',
+        'Isto não é promessa de saúde; é um gesto de carinho imaginado, para você voltar a ele sempre que o dia pesar.',
+      ],
+      more: [
+        'Há tempo para respirar entre uma coisa e outra.',
+        'Você percebe os sinais do corpo antes que eles precisem gritar.',
+        'O dia tem pausas, e elas não parecem roubo de tempo.',
+      ],
+    },
+    Confidence: {
+      openings: [
+        'Sua mão se levanta antes que a dúvida termine de falar, e a sua pergunta muda o rumo da conversa.',
+        'Diante do espelho, ajeitando o cabelo antes de sair, você se olha com a gentileza que daria a uma amiga.',
+        '“Prefiro de outro jeito”, você diz, e o mundo continua de pé.',
+        'A porta da sala está entreaberta, e você entra sem pedir desculpas por ocupar espaço.',
+        'O telefone toca com aquela ligação que você vinha adiando, e você atende com a voz firme.',
+        'No meio de um grupo em que quase todo mundo fala alto, você escolhe falar no seu tom, e a sala se vira para ouvir.',
+        'Você aperta “enviar” na mensagem que estava guardada havia semanas.',
+      ],
+      moments: [
+        'O coração ainda acelera um pouco, e você segue assim mesmo, porque o medo pode vir junto sem tomar o volante.',
+        'Você se apoia no que já atravessou, e lembrar disso deixa os ombros mais firmes.',
+        'Você não ensaia a frase mil vezes; confia que, se tropeçar, encontra o chão no meio dela.',
+        'Você aceita um elogio sem diminuí-lo, só com um obrigado tranquilo.',
+      ],
+      cores: [
+        'Confiança, aqui, não é ser impecável; é agir com presença antes de ter todas as respostas.',
+        'Firmeza não precisa de armadura: dá para falar com gentileza e clareza ao mesmo tempo.',
+        'Coragem é um passo do tamanho possível, repetido até ficar familiar, sem esperar a certeza completa.',
+        'O que os outros pensam continua existindo, mas deixou de decidir por você.',
+      ],
+      worth: [
+        'A sua voz importa, mesmo quando treme, e você tem direito ao espaço que ocupa.',
+        'Você não precisa conquistar o próprio lugar com perfeição; ter lugar no mundo não depende de nota.',
+        'Tudo o que você viveu até aqui mostra uma força que não precisa de plateia para ser verdadeira.',
+        'Você pode se tratar com o mesmo respeito que oferece a quem admira.',
+      ],
+      closes: [
+        'É um ensaio possível, não uma profecia, para lembrar o seu tamanho real quando a insegurança crescer.',
+        'Fica como convite: um gesto de cada vez, no seu tempo, sem precisar virar outra pessoa.',
+        'Ninguém sabe como cada conversa vai terminar; esta cena só lembra que a sua voz tem lugar nela.',
+      ],
+      more: [
+        'O medo fala, mas você escolhe o que fazer com o que ele diz.',
+        'A postura muda: o queixo sobe um pouco, os ombros descem.',
+        'Você se surpreende com a calma que encontra dentro de si nesse momento.',
+      ],
+    },
+    Peace: {
+      openings: [
+        'Começa a chover de mansinho, e você desliga o que não precisa estar ligado.',
+        'Com o celular esquecido numa gaveta, a tarde se estica e ninguém reclama.',
+        'Do lado de fora, um vizinho varre a calçada, e esse barulho simples soa como companhia.',
+        'À noite, você apaga a luz sem uma lista girando na cabeça.',
+        'O vento mexe a cortina devagar, e você acompanha o movimento com os olhos, sem pressa de levantar.',
+        '“Pode descansar, deixa comigo”, alguém diz, e você aceita.',
+        'Num banco de praça, no meio da tarde, você observa as pessoas passarem e não sente que está perdendo tempo.',
+      ],
+      moments: [
+        'A respiração encontra um compasso mais lento, e os pensamentos chegam um de cada vez, sem atropelo.',
+        'Você sabe distinguir o que é urgente do que é só barulho, e escolhe o que merece a sua atenção.',
+        'Você deixa uma mensagem para depois sem culpa, porque nem tudo precisa de resposta agora.',
+        'O corpo solta o peso dos ombros, e o dia inteiro fica mais espaçoso.',
+      ],
+      cores: [
+        'Paz, aqui, não é ausência de problema; é poder voltar ao próprio centro, proteger a atenção e escolher o que segue com você.',
+        'A calma não espera a vida ficar perfeita: ela aparece quando você para de carregar o que não é seu.',
+        'Silêncio, nesse dia, não é vazio; é o lugar onde você ouve o que realmente quer.',
+        'Nada ao redor precisa parar para você ficar bem; a quietude vem de dentro e vai junto.',
+      ],
+      worth: [
+        'A pausa não precisa esperar tudo ficar pronto: ela cabe agora, do jeito que você está.',
+        'A sua paz importa tanto quanto as necessidades de quem você ama, e protegê-la é um ato de cuidado.',
+        'Você pode dizer não ao excesso sem achar que está devendo algo a alguém.',
+        'A sua pausa não precisa de autorização: você tem o direito de respirar no seu tempo.',
+      ],
+      closes: [
+        'É uma possibilidade tranquila para visitar sempre que o mundo ficar barulhento, sem prazo e sem cobrança.',
+        'Fica como lembrete, sem cobrança nenhuma: um dia mais calmo começa num minuto de atenção.',
+        'Ninguém controla todos os dias; esta imagem só mostra que a quietude também cabe na sua vida.',
+      ],
+      more: [
+        'Neste minuto, nada nem ninguém está esperando algo de você.',
+        'O tempo parece mais largo, e você não tem pressa de preenchê-lo.',
+        'Você escuta a própria respiração e, por um instante, isso basta.',
+      ],
+    },
+  },
+  en: {
+    Love: {
+      openings: [
+        'On an ordinary evening, the door opens and someone smiles just because you walked in.',
+        'Your key turns in the lock, and on the other side a voice asks how your day went and actually waits for the answer.',
+        '“Stay a little longer,” someone says, and you realize you do not need an excuse to stay.',
+        'Your hands straighten someone’s collar before they head out, a gesture so natural that neither of you mentions it.',
+        'Laughter drifts in from the living room, and you recognize your home in it.',
+        'Walking home with someone dear, you both choose the long way just so the conversation lasts.',
+        'Sunday morning, nobody is in a hurry, and the quiet beside the people you love feels warm, not distant.',
+      ],
+      moments: [
+        'You mention something small from your day and see that it matters to someone, without having to dress it up.',
+        'There is room for your tiredness and for your humor, and nobody asks you to be less than you are.',
+        'You say what you feel in a calm, steady voice, and the answer comes with care instead of defense.',
+        'Affection moves both ways: you give and you receive, and nobody keeps score.',
+      ],
+      cores: [
+        'Love here is not a movie scene; it is presence that repeats, real listening, and agreements no one has to chase.',
+        'It is an affection that fits an ordinary weeknight, dishes in the sink and a good conversation, and that is exactly why it feels real.',
+        'It is not about finding someone to complete you, but about sharing life with people who respect who you already are.',
+        'Reciprocity feels like relief: you can lower your guard without fear of losing yourself in the relationship.',
+      ],
+      worth: [
+        'You deserve an affection that welcomes who you are today, without asking you to shrink to fit.',
+        'The tenderness you give others can come back to you too, and accepting it is not selfish; it is self-respect.',
+        'Your boundaries do not push away the people who truly love you; they show how clearly you respect yourself.',
+        'Before any answer from outside, you are already worth the care you are looking for, and no one needs to confirm it.',
+      ],
+      closes: [
+        'It is not a promise; it is a portrait of a love that suits you, to remind you what is worth growing.',
+        'Keep this picture as a possible place, not a forecast: it helps you recognize the affection that respects you.',
+        'It may unfold like this or differently, and either way, what you deserve stays the same.',
+      ],
+      more: [
+        'The conversation moves back and forth with no effort, and no one checks the time.',
+        'You notice how your shoulders drop when you feel at home beside someone.',
+        'Even the silence is warm, because nobody needs to fill every pause.',
+      ],
+    },
+    Wealth: {
+      openings: [
+        'On the first of the month, you open your banking app without holding your breath.',
+        'Your pen crosses off the last bill on the list, and the scratch of it sounds almost like a celebration.',
+        '“Let me get this one,” you say, and the words come out light, with no hidden math behind them.',
+        'Saturday morning, you wander through the market choosing slowly, without that tight sum running in your head.',
+        'A notification from the bank arrives, and this time there is already a plan waiting for it.',
+        'You close your front door and run a hand along the wall, noticing how much of this space you chose.',
+        'On the screen, the savings you started with so little now have a name, a number, and a purpose.',
+      ],
+      moments: [
+        'You decide where each part goes with the calm of knowing your own numbers and not being afraid of them.',
+        'There is room for a small treat and for saving too, and both choices sit together without guilt.',
+        'You say yes to what matters and no to what only impresses, and both answers come easily.',
+        'You compare, think it over, wait a day, and decide, without the rush of buying to ease a tight feeling.',
+      ],
+      cores: [
+        'Prosperity here looks like breathing room: time, choice, and the calm of knowing what is yours and what it is for.',
+        'Money is not a showcase or a scoreboard; it is a tool for sustaining the life you value, with responsibility and generosity.',
+        'Comfort does not come from display but from small, steady decisions you make even when nobody is watching.',
+        'Looking after your resources becomes a way of looking after yourself, with no drama and no promise of getting rich fast.',
+      ],
+      worth: [
+        'You deserve security and peace around money, and that worth does not depend on today’s balance.',
+        'Your dedication has value, and you can treat your own effort with the respect it has always deserved.',
+        'You do not have to justify wanting a life with some room in it; wanting care is not greed.',
+        'Every conscious decision shows someone capable of looking after what is theirs, and that is already something to be proud of.',
+      ],
+      closes: [
+        'It is a possible scene, not a forecast of numbers, and it can light up the next simple choice.',
+        'Real months bring surprises; this picture offers a calmer way to decide, not a certainty.',
+        'Let it stay a possibility, a place to look whenever you need to remember why you take care of what you have.',
+      ],
+      more: [
+        'The numbers stop being a scare and become information, nothing more.',
+        'There is a new calm in the way you look at the end of the month.',
+        'You notice that peace of mind is also a kind of wealth.',
+      ],
+    },
+    Career: {
+      openings: [
+        'Someone reads what you made and asks, curious, how you came up with that idea.',
+        'The last adjustment is done, and you step back to look at it with the quiet pride of someone who took care.',
+        '“This has your touch all over it,” someone says, and you do not brush the compliment away.',
+        'Early in the morning, before any request arrives, you set aside an hour for what only you know how to do.',
+        'The tapping of the keys stops all at once: the sentence you were missing has arrived, and it is yours.',
+        'In a hard conversation about work, you explain your point calmly, and people listen.',
+        'The task that seemed too big is finished by mid-afternoon, and you still have energy for the rest of the day.',
+      ],
+      moments: [
+        'You recognize in the result the hours of care nobody saw, and this time you give yourself the credit.',
+        'You know why you do what you do and for whom, and that makes every step lighter.',
+        'You ask for help when you need it and offer yours when you can, without fear of looking less capable.',
+        'What you learned from your stumbles now shows up as steadiness, not as a hidden scar.',
+      ],
+      cores: [
+        'Competence here is not a rush to prove anything; it is good work, clear limits, and room to grow.',
+        'Growing does not require becoming someone else: what brought you here still counts, it just gets more room.',
+        'Authorship is this: putting your own way into what you make and owning, without apology, that it has value.',
+        'There is no magic shortcut; there is consistency, honest conversations, and the daily decision to take your talent seriously.',
+      ],
+      worth: [
+        'The value of what you do does not begin when someone applauds; it is already in the hours of care you put into every detail.',
+        'You deserve to take up space with your talent, without shrinking what you know to keep others comfortable.',
+        'You can be proud of how far you have come, including the detours and the times you started over.',
+        'Your experience counts, including the parts that never fit on a résumé, and you have every right to say so out loud.',
+      ],
+      closes: [
+        'It is not a forecast of a title or a result; it is a place your confidence can come back to.',
+        'Written as an invitation, this scene is here to remind you of what you already know how to do whenever doubt knocks.',
+        'Real life may look different, and that is fine: what stays is the reminder that your way of working deserves room.',
+      ],
+      more: [
+        'You can tell you did it well, and you do not need anyone to confirm it.',
+        'The tiredness at the end of the afternoon comes with a calm kind of satisfaction.',
+        'Every detail you solved carries a little of your patience.',
+      ],
+    },
+    Health: {
+      openings: [
+        'The alarm goes off and, instead of jumping out of bed in a fright, you stretch slowly.',
+        'Your feet find the cool bathroom floor, and you take a deep breath before the day begins.',
+        'Late-afternoon light comes through the window while you stretch your back on the living-room rug.',
+        'On the walk home, you notice your own stride, steady and unhurried.',
+        'The smell of home cooking fills the kitchen, and you cook without guilt or strict rules.',
+        '“You look rested,” someone says, and you know it is the sleep you have been protecting.',
+        'By ten at night the screen is off, and your body understands it is time to rest.',
+      ],
+      moments: [
+        'You listen to your body the way you would listen to someone you love: closely, without scolding, without rushing to fix everything.',
+        'Movement fits your real routine, sized to what is possible, and that is why it lasts.',
+        'You eat, sleep, and move out of care, not punishment, and that kindness changes the feel of the whole day.',
+        'On low-energy days, you do less and do not blame yourself for it.',
+      ],
+      cores: [
+        'Health here is neither perfection nor a number; it is a more attentive relationship with rest, movement, and limits.',
+        'The care is small and doable, so it lasts, and coming back to it after a bad day is part of the way.',
+        'There is no war with your own body: there is listening, pausing, and choices you can sustain.',
+        'Taking care of yourself is not a luxury or vanity; it is the ground for everything else you love.',
+      ],
+      worth: [
+        'You deserve rest without having to earn it through exhaustion.',
+        'Your body deserves kindness today, exactly as it is, not only after some change.',
+        'Caring for yourself takes nothing away from anyone; it is a way of honoring the life you carry.',
+        'Every pause you allow yourself is a form of respect, not weakness.',
+      ],
+      closes: [
+        'Nothing here replaces professional care; it is only a picture of the respect you can have for yourself.',
+        'Keep this scene as an invitation, not a goal: it is a reminder that care starts small.',
+        'This is not a promise of health; it is a moment of imagined kindness to come back to whenever the day feels heavy.',
+      ],
+      more: [
+        'There is time to breathe between one thing and the next.',
+        'You notice your body’s signals before they need to shout.',
+        'The day has pauses, and they do not feel like stolen time.',
+      ],
+    },
+    Confidence: {
+      openings: [
+        'Your hand goes up before doubt finishes talking, and your question shifts the whole conversation.',
+        'In front of the mirror, fixing your hair before you leave, you look at yourself with the kindness you would give a friend.',
+        '“I would rather do it another way,” you say, and the world keeps turning.',
+        'The door to the room is half open, and you walk in without apologizing for taking up space.',
+        'The phone rings with the call you had been putting off, and you answer in a steady voice.',
+        'In a group where almost everyone talks loudly, you choose to speak in your own tone, and the room turns to hear you.',
+        'You press send on the message that had been waiting for weeks.',
+      ],
+      moments: [
+        'Your heart still speeds up a little, and you keep going anyway, because fear can come along without taking the wheel.',
+        'You lean on what you have already come through, and remembering it steadies your shoulders.',
+        'You do not rehearse the sentence a thousand times; you trust that if you stumble, you can find your footing mid-sentence.',
+        'You accept a compliment without shrinking it, with a simple, easy thank you.',
+      ],
+      cores: [
+        'Confidence here is not being flawless; it is acting with presence before you have every answer.',
+        'Steadiness does not need armor: you can speak with kindness and clarity at the same time.',
+        'Courage is a step that fits, repeated until it feels familiar, without waiting for complete certainty.',
+        'What other people think still exists, but it no longer decides for you.',
+      ],
+      worth: [
+        'Your voice matters, even when it shakes, and you have a right to the space you take up.',
+        'You do not have to earn your place through perfection; having a place in the world is not graded.',
+        'Everything you have lived through so far shows a strength that needs no audience to be real.',
+        'You can treat yourself with the same respect you offer the people you admire.',
+      ],
+      closes: [
+        'It is a possible rehearsal, not a prophecy, to remind you of your real size when insecurity grows loud.',
+        'Let it stand as an invitation: one gesture at a time, at your own speed, without becoming someone else.',
+        'Nobody knows how each conversation will end; this scene only reminds you that your voice belongs in it.',
+      ],
+      more: [
+        'Fear speaks, but you choose what to do with what it says.',
+        'Your posture shifts: your chin lifts a little, your shoulders drop.',
+        'You are surprised by the calm you find inside yourself in that moment.',
+      ],
+    },
+    Peace: {
+      openings: [
+        'It starts to rain softly, and you switch off whatever does not need to be on.',
+        'With your phone forgotten in a drawer, the afternoon stretches out and nobody complains.',
+        'Outside, a neighbor sweeps the sidewalk, and that simple sound feels like company.',
+        'At night, you turn off the light without a list spinning in your head.',
+        'The breeze moves the curtain slowly, and you follow it with your eyes, in no hurry to get up.',
+        '“Go rest, I’ve got this,” someone says, and you let them.',
+        'On a park bench in the middle of the afternoon, you watch people go by and do not feel you are wasting time.',
+      ],
+      moments: [
+        'Your breathing finds a slower rhythm, and thoughts arrive one at a time, without crowding.',
+        'You can tell what is urgent from what is only noise, and you choose what deserves your attention.',
+        'You leave a message for later without guilt, because not everything needs an answer right now.',
+        'Your body lets go of the weight in your shoulders, and the whole day feels roomier.',
+      ],
+      cores: [
+        'Peace here is not the absence of problems; it is being able to come back to your own center, protect your attention, and choose what comes along with you.',
+        'Calm does not wait for life to be perfect: it shows up when you stop carrying what is not yours.',
+        'Silence on this day is not empty; it is the place where you hear what you really want.',
+        'Nothing around you has to stop for you to be well; the stillness comes from inside and travels with you.',
+      ],
+      worth: [
+        'A pause does not have to wait until everything is done: it fits right now, just as you are.',
+        'Your peace matters as much as the needs of the people you love, and protecting it is an act of care.',
+        'You can say no to too much without feeling you owe anyone anything.',
+        'Your pause needs no one’s permission: you have the right to breathe at your own speed.',
+      ],
+      closes: [
+        'It is a quiet possibility to visit whenever the world gets loud, with no deadline and no pressure.',
+        'Let it stay a reminder, with no demand attached: a calmer day starts with one minute of attention.',
+        'No one controls every day; this picture only shows that stillness fits in your life too.',
+      ],
+      more: [
+        'In this minute, no one is expecting anything from you.',
+        'Time feels wider, and you are in no hurry to fill it.',
+        'You hear your own breath and, for a moment, that is enough.',
       ],
     },
   },
@@ -683,8 +985,9 @@ const CAREER_SECONDS = {
 };
 
 // Affirmations: present tense, first person, no promises. Each suite draws six of ten openers (never the same six for
-// everyone); no opener word comes back later in the same affirmation. Her own words go in quotes after "what I asked
-// for" or "what I described", never pasted raw after a colon.
+// everyone; only one opener is a bare "Eu"/"I", so at most one of the six begins with it); no opener word comes back
+// later in the same affirmation. Her own words go in quotes after "what I asked for" or "what I described", never
+// pasted raw after a colon. v3: the second sentence speaks of her worth, never of a result.
 const AFFIRMATIONS = {
   pt: {
     openers: [
@@ -701,26 +1004,26 @@ const AFFIRMATIONS = {
     ],
     Love: {
       bodies: [
-        'cultivo amor com reciprocidade, clareza e respeito.',
-        'escolho relações em que posso ser quem sou.',
-        'abro espaço para um afeto que me respeita e que eu também respeito.',
-        'pratico a escuta e deixo que cuidem de mim também.',
-        'reconheço o amor nos gestos pequenos e constantes.',
+        'acolho o afeto que me respeita e ofereço o meu sem me perder.',
+        'escolho relações em que posso ser quem sou, por inteiro.',
+        'reconheço o amor nos gestos pequenos e deixo que cuidem de mim também.',
+        'abro espaço para receber tanto carinho quanto ofereço.',
+        'trato a minha sensibilidade com a ternura que dou a quem amo.',
       ],
       seconds: [
-        (f) => (f.partner ? `Eu lembro do que pedi no amor: “${f.partner}”.` : ''),
-        () => 'Eu posso acolher afeto sem abandonar meus limites.',
-        () => 'Meus limites também fazem parte da minha forma de amar.',
-        () => 'Eu me permito receber tanto quanto ofereço.',
+        (f) => (f.partner ? `Eu honro o que pedi no amor: “${f.partner}”.` : ''),
+        () => 'Meus limites também são uma forma de amor, inclusive por mim.',
+        () => 'Eu mereço um amor que não me peça para encolher.',
+        () => 'Eu posso acolher afeto sem abandonar quem eu sou.',
       ],
     },
     Wealth: {
       bodies: [
-        'trato prosperidade como cuidado, escolha e constância.',
-        'direciono meus recursos para o que tem sentido na minha vida.',
-        'tomo decisões de dinheiro com calma e clareza.',
-        'construo margem para escolher com liberdade.',
-        'cuido do que tenho e abro espaço para o que desejo construir.',
+        'cuido dos meus recursos com a mesma atenção que dou ao que amo.',
+        'direciono o que tenho para o que faz sentido na minha vida.',
+        'tomo decisões de dinheiro com calma, clareza e sem culpa.',
+        'construo margem para escolher com liberdade, passo a passo.',
+        'reconheço o valor do meu esforço e o trato com respeito.',
       ],
       seconds: [
         (f) =>
@@ -729,45 +1032,45 @@ const AFFIRMATIONS = {
             : f.homeText
             ? `Eu guardo comigo a imagem da casa que descrevi: “${f.homeText}”.`
             : '',
-        () => 'Toda escolha pequena conta na vida que estou construindo.',
+        () => 'Minha tranquilidade vale tanto quanto qualquer conquista.',
         () => 'Eu mereço segurança sem precisar provar nada a ninguém.',
-        () => 'Eu valorizo a tranquilidade tanto quanto o crescimento.',
+        () => 'Desejar uma vida com folga é cuidado, não ganância.',
       ],
     },
     Career: {
       bodies: [
-        'torno meu trabalho mais visível por meio de passos consistentes.',
-        'reconheço o valor do que aprendo e termino.',
-        'coloco minha assinatura no que faço.',
-        'escolho tarefas que combinam com quem estou me tornando.',
-        'trato meu talento com seriedade e paciência.',
+        'coloco a minha assinatura no que faço, sem diminuí-la.',
+        'reconheço o valor do que aprendo e do que termino.',
+        'trato o meu talento com seriedade e paciência.',
+        'ocupo espaço com o que sei, sem pedir desculpas.',
+        'dou crédito às horas de cuidado que ninguém vê.',
       ],
       seconds: [
         (f) => (CAREER_SECONDS.pt[f.workKind] ? CAREER_SECONDS.pt[f.workKind](f) : ''),
-        () => 'Eu posso crescer sem me desgastar.',
+        () => 'Eu posso crescer sem me desgastar nem me comparar.',
         () => 'Minha constância também é uma forma de competência.',
-        () => 'Eu dou crédito ao que já construí.',
+        () => 'Eu mereço reconhecimento, a começar pelo meu.',
       ],
     },
     Health: {
       bodies: [
-        'trato meu corpo como aliado.',
-        'escolho cuidados possíveis que cabem na minha rotina.',
-        'respeito meu descanso como parte do caminho.',
+        'trato o meu corpo como aliado, não como adversário.',
+        'escolho cuidados possíveis que cabem na minha rotina real.',
+        'respeito o meu descanso como parte do caminho.',
         'escuto os sinais do meu corpo com gentileza.',
-        'movimento meu corpo por cuidado, não por cobrança.',
+        'movimento o meu corpo por carinho, não por castigo.',
       ],
       seconds: [
-        (f) => (f.lovedOnes ? 'Eu cuido de mim também por quem eu amo.' : ''),
-        () => 'Eu valorizo constância, descanso e limites mais do que perfeição.',
-        () => 'Todo cuidado pequeno conta.',
+        (f) => (f.lovedOnes ? 'Cuidar de mim também é um presente para quem eu amo.' : ''),
+        () => 'Eu mereço descanso sem precisar ganhá-lo.',
+        () => 'Todo cuidado pequeno conta, e eu conto também.',
         () => 'Eu posso recomeçar o cuidado quantas vezes precisar.',
       ],
     },
     Confidence: {
       bodies: [
-        'posso agir com presença antes de ter todas as respostas.',
-        'ocupo meu lugar sem pedir licença para existir.',
+        'ajo com presença antes de ter todas as respostas.',
+        'ocupo o meu lugar sem pedir licença para existir.',
         'digo o que penso com respeito e firmeza.',
         'confio no que já atravessei.',
         'dou um passo do tamanho possível e sigo.',
@@ -776,13 +1079,13 @@ const AFFIRMATIONS = {
         (f) => (f.selfAffirmation ? `Eu levo comigo ${f.selfAffirmation}.` : ''),
         (f) => (f.selfAffirmation ? `Eu conto com ${f.selfAffirmation} nas minhas escolhas.` : ''),
         () => 'Minha voz importa, ainda que trema.',
-        () => 'Eu não preciso de perfeição para começar.',
-        () => 'Toda tentativa também me ensina.',
+        () => 'Eu não preciso de perfeição para merecer o meu lugar.',
+        () => 'Eu me trato com o respeito que dou a quem admiro.',
       ],
     },
     Peace: {
       bodies: [
-        'protejo minha atenção e crio espaço interno.',
+        'protejo a minha atenção e crio espaço por dentro.',
         'escolho o que pode entrar na minha rotina.',
         'volto ao que importa com calma e discernimento.',
         'desacelero sem culpa.',
@@ -792,7 +1095,7 @@ const AFFIRMATIONS = {
         () => 'Eu posso descansar sem precisar merecer.',
         () => 'O silêncio também me orienta.',
         () => 'Eu solto o que não é meu para carregar.',
-        () => 'Minha calma é uma escolha que eu renovo.',
+        () => 'Minha paz importa tanto quanto as necessidades dos outros.',
       ],
     },
   },
@@ -811,26 +1114,26 @@ const AFFIRMATIONS = {
     ],
     Love: {
       bodies: [
-        'cultivate love through reciprocity, clarity, and respect.',
-        'choose relationships where I can be who I am.',
-        'make room for affection that respects me and that I respect too.',
-        'practise listening and let others care for me too.',
-        'recognize love in small, steady gestures.',
+        'welcome affection that respects me and offer mine without losing myself.',
+        'choose relationships where I can be all of who I am.',
+        'recognize love in small gestures and let others care for me too.',
+        'make room to receive as much tenderness as I give.',
+        'treat my sensitivity with the tenderness I give the people I love.',
       ],
       seconds: [
-        (f) => (f.partner ? `I remember what I asked for in love: “${f.partner}”.` : ''),
-        () => 'I can welcome affection without abandoning my boundaries.',
-        () => 'My boundaries are also part of how I love.',
-        () => 'I allow myself to receive as much as I give.',
+        (f) => (f.partner ? `I honor what I asked for in love: “${f.partner}”.` : ''),
+        () => 'My boundaries are a form of love too, including for myself.',
+        () => 'I deserve a love that never asks me to shrink.',
+        () => 'I can welcome affection without abandoning who I am.',
       ],
     },
     Wealth: {
       bodies: [
-        'treat prosperity as care, choice, and consistency.',
-        'direct my resources toward what carries meaning in my life.',
-        'make money decisions with calm and clarity.',
-        'build room to choose freely.',
-        'take care of what I have and make room for what I want to build.',
+        'look after my resources with the same attention I give to what I love.',
+        'direct what I have toward what carries meaning in my life.',
+        'make money decisions with calm, clarity, and no guilt.',
+        'build room to choose freely, step by step.',
+        'recognize the value of my effort and treat it with respect.',
       ],
       seconds: [
         (f) =>
@@ -839,44 +1142,44 @@ const AFFIRMATIONS = {
             : f.homeText
             ? `I keep with me the image of the home I described: “${f.homeText}”.`
             : '',
-        () => 'Every small choice counts in the life I am building.',
+        () => 'My peace of mind is worth as much as any achievement.',
         () => 'I deserve security without having to prove anything to anyone.',
-        () => 'I value calm as much as growth.',
+        () => 'Wanting a life with some room in it is care, not greed.',
       ],
     },
     Career: {
       bodies: [
-        'make my work more visible through consistent steps.',
-        'recognize the value of what I learn and finish.',
-        'put my signature on what I do.',
-        'choose tasks that match who I am becoming.',
+        'put my signature on what I do, without making it smaller.',
+        'recognize the value of what I learn and what I finish.',
         'treat my talent with seriousness and patience.',
+        'take up space with what I know, without apologizing.',
+        'give credit to the hours of care nobody sees.',
       ],
       seconds: [
         (f) => (CAREER_SECONDS.en[f.workKind] ? CAREER_SECONDS.en[f.workKind](f) : ''),
-        () => 'I can grow without wearing myself out.',
+        () => 'I can grow without wearing myself out or comparing myself.',
         () => 'My consistency is also a form of competence.',
-        () => 'I give credit to what I have already built.',
+        () => 'I deserve recognition, starting with my own.',
       ],
     },
     Health: {
       bodies: [
-        'treat my body as an ally.',
-        'choose small acts of care that fit my routine.',
+        'treat my body as an ally, not an opponent.',
+        'choose small acts of care that fit my real routine.',
         'respect my rest as part of the path.',
         'listen to my body’s signals with kindness.',
-        'move my body out of care, not pressure.',
+        'move my body out of care, not punishment.',
       ],
       seconds: [
-        (f) => (f.lovedOnes ? 'I care for myself also for the people I love.' : ''),
-        () => 'I value consistency, rest, and limits more than perfection.',
-        () => 'Every small act of care counts.',
+        (f) => (f.lovedOnes ? 'Caring for myself is also a gift to the people I love.' : ''),
+        () => 'I deserve rest without having to earn it.',
+        () => 'Every small act of care counts, and so do I.',
         () => 'I can begin caring again as many times as I need.',
       ],
     },
     Confidence: {
       bodies: [
-        'can act with presence before I have every answer.',
+        'act with presence before I have every answer.',
         'take up my place without asking permission to exist.',
         'say what I think with respect and steadiness.',
         'trust what I have already come through.',
@@ -886,13 +1189,13 @@ const AFFIRMATIONS = {
         (f) => (f.selfAffirmation ? `I bring ${f.selfAffirmation} with me.` : ''),
         (f) => (f.selfAffirmation ? `I count on ${f.selfAffirmation} in my choices.` : ''),
         () => 'My voice matters, steady or shaky.',
-        () => 'I do not need perfection to begin.',
-        () => 'I learn from every attempt.',
+        () => 'I do not need perfection to deserve my place.',
+        () => 'I treat myself with the respect I give the people I admire.',
       ],
     },
     Peace: {
       bodies: [
-        'protect my attention and create inner room.',
+        'protect my attention and create room inside.',
         'choose what gets into my routine.',
         'return to what matters with calm and discernment.',
         'slow down without guilt.',
@@ -902,7 +1205,7 @@ const AFFIRMATIONS = {
         () => 'I can rest without having to earn it.',
         () => 'Silence guides me too.',
         () => 'I let go of what is not mine to carry.',
-        () => 'My calm is a choice I renew.',
+        () => 'My peace matters as much as other people’s needs.',
       ],
     },
   },
@@ -934,22 +1237,44 @@ function buildVisions(locale, facts, seed, desireCategory) {
 
   return JOURNEY_CATEGORIES.map((category) => {
     const bank = banks[category];
+    const story = STORY[locale][category];
     const areaSeed = `${seed}|${category}`;
-    const opening = choose(bank.openings, `${areaSeed}|opening`);
-    const core = choose(bank.cores, `${areaSeed}|core`);
+    const opening = choose(story.openings, `${areaSeed}|opening`);
+    const moment = choose(story.moments, `${areaSeed}|moment`);
+    const core = choose(story.cores, `${areaSeed}|core`);
     const fact = firstAvailable(bank.facts, facts, `${areaSeed}|fact`);
     const middle = stableHash(`${areaSeed}|order`) % 2 ? [fact, core] : [core, fact];
+    const quality = category === qualityArea && facts.selfStory ? choose(shared.qualities, `${seed}|qualities`)(facts) : '';
+    const wish = category === desireArea && facts.desire ? choose(shared.desire, `${seed}|desire`)(facts) : '';
+    const reason = category === desireArea && facts.why ? choose(shared.reason, `${seed}|reason`)(facts) : '';
+    const process = processAreas.includes(category) ? processSentences[processAreas.indexOf(category)](facts) : '';
+    let sentences = [opening, moment, ...middle, quality, wish, reason, process,
+      choose(story.worth, `${areaSeed}|worth`), choose(story.closes, `${areaSeed}|close`)].filter(Boolean);
+    const fits = (list) => countWords(list.join(' ')) <= VISION_WORDS[1] && list.join(' ').length <= VISION_MAX_CHARS;
+    // her long answers: the least needed sentences go first; the opening, her desire, her worth and the honesty stay
+    for (const optional of [moment, core, process, reason, fact, quality]) {
+      if (fits(sentences)) break;
+      sentences = sentences.filter((sentence) => sentence !== optional);
+    }
+    // few answers: a second moment, then short extra ones, right after the opening sentences, while they fit
+    let at = sentences.indexOf(moment) + 1 || 1;
     const extras = [
-      category === qualityArea && facts.selfStory ? choose(shared.qualities, `${seed}|qualities`)(facts) : '',
-      category === desireArea && facts.desire ? choose(shared.desire, `${seed}|desire`)(facts) : '',
-      category === desireArea && facts.why ? choose(shared.reason, `${seed}|reason`)(facts) : '',
-      processAreas.includes(category) ? processSentences[processAreas.indexOf(category)](facts) : '',
+      ...shuffled(story.moments.filter((item) => item !== moment), `${areaSeed}|moment2`).slice(0, 1),
+      ...shuffled(story.more, `${areaSeed}|more`),
     ];
+    for (const extra of extras) {
+      if (countWords(sentences.join(' ')) >= VISION_WORDS[0]) break;
+      const longer = [...sentences.slice(0, at), extra, ...sentences.slice(at)];
+      if (fits(longer)) {
+        sentences = longer;
+        at += 1;
+      }
+    }
     return {
       key: itemKey('vision', category),
       category,
       title: choose(bank.titles, `${areaSeed}|title`),
-      story: [VISION_PREFIX[locale], opening, ...middle, ...extras].filter(Boolean).join(' '),
+      story: sentences.join(' '),
     };
   });
 }

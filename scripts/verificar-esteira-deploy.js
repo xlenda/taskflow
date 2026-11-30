@@ -712,7 +712,8 @@ test('authoritative deploy pipeline gates, authenticates, validates and promotes
 
 test('smoke ao vivo da Cena-Ancora + suite 6+6: regras do servidor, cota pulada com aviso, falha real reverte', () => {
   const { validateGeneratedJourneySuite } = require('../api/gerar-cena')._internals;
-  const { createPersonalContentSuite } = require('../utils/personalContentSuite');
+  // a suite gerada pela v2 congelada ainda tem o formato 1 do servidor (com a moldura): faz as vezes da suite da IA
+  const { createPersonalContentSuite } = require('../utils/personalContentSuiteV2');
   const suite = createPersonalContentSuite({
     desire: 'ter uma rotina mais calma e tempo para minha familia',
     profile: { name: 'Clara', city: 'Belo Horizonte', work: 'professora', obstacle: 'tempo ou energia' },

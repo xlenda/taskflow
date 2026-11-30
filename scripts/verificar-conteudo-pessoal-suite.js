@@ -9,6 +9,9 @@ const {
   JOURNEY_SUITE_VERSION,
   createPersonalContentSuite,
 } = require('../utils/personalContentSuite');
+// The v2 local generator (frozen 30/11) still writes the server's format 1 (future frame, <= 1.200): it stands in
+// for a valid AI suite wherever the server and the app validators are exercised below.
+const frozenV2 = require('../utils/personalContentSuiteV2');
 const endpoint = require('../api/gerar-cena');
 const { CLOUD_CONSENT_VERSION } = require('../constants/cloudConsent');
 
@@ -48,12 +51,12 @@ const profile = {
   cloudConsentVersion: CLOUD_CONSENT_VERSION,
 };
 
-const local = createPersonalContentSuite({
+const local = frozenV2.createPersonalContentSuite({
   desire: 'viver com liberdade e construir uma familia',
   profile,
   lang: 'pt',
 });
-const localAgain = createPersonalContentSuite({
+const localAgain = frozenV2.createPersonalContentSuite({
   desire: 'viver com liberdade e construir uma familia',
   profile: { ...profile },
   lang: 'pt',
@@ -202,7 +205,7 @@ local.affirmations.forEach((item) => {
   assert.doesNotMatch(item.text, /\b(eu vou|serei|terei|estarei|conseguirei)\b/i);
 });
 
-const english = createPersonalContentSuite({
+const english = frozenV2.createPersonalContentSuite({
   desire: 'a calmer and more creative life',
   profile: { ...profile, aboutYou: 'curious, kind and persistent' },
   lang: 'en',
@@ -243,6 +246,29 @@ const { interpretSelfDescription } = require('../utils/selfDescription');
 const fold = (value) => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const wordsFolded = (value) => fold(value).replace(/[^a-z0-9<>]+/g, ' ').trim().split(/\s+/).filter(Boolean);
 const FUTURE_FRAME = { pt: 'Imagine uma possibilidade do seu futuro:', en: 'Imagine one possibility in your future:' };
+// The local suite v3 (1.0.3) has no frame. Apart from it, every rule of the server's format 1 still holds (first
+// person, no promise, no unsafe claim, different openings, <= 1.200 with the frame): checked with the frame put back.
+const framed = (suite, lang) => ({
+  ...suite,
+  visions: suite.visions.map((item) => ({ ...item, story: `${FUTURE_FRAME[lang]} ${item.story}` })),
+});
+// Spec 8, local models v3: no frame, six different openings, 110-160 words per vision (and room for the frame
+// under the server's 1.200), at most three affirmations beginning with Eu/I.
+function v3SuiteProblems(suite, lang) {
+  const problems = [];
+  const stories = suite.visions.map((item) => item.story);
+  if (stories.some((story) => /Imagine uma possibilidade|Imagine one possibility/i.test(story))) problems.push('visao com a moldura');
+  const openings = stories.map((story) => wordsFolded(story).slice(0, 3).join(' '));
+  if (new Set(openings).size !== 6) problems.push(`visoes com a mesma abertura: ${openings.join(' | ')}`);
+  for (const story of stories) {
+    const words = story.trim().split(/\s+/).length;
+    if (words < 110 || words > 160) problems.push(`visao com ${words} palavras (110-160)`);
+    if (story.length > 1200 - FUTURE_FRAME[lang].length - 1) problems.push(`visao com ${story.length} caracteres`);
+  }
+  const eu = suite.affirmations.filter((item) => /^(eu|i)$/.test(wordsFolded(item.text)[0])).length;
+  if (eu > 3) problems.push(`${eu} afirmacoes comecando por Eu/I`);
+  return problems;
+}
 function skeleton(text, person, lang) {
   const [, desire, answers] = person;
   const values = [desire, ...Object.values(answers).filter((value) => typeof value === 'string')];
@@ -281,7 +307,7 @@ for (const lang of ['pt', 'en']) {
     const label = `${lang} pessoa ${index + 1}`;
     // the server validator (also used for the AI suite) accepts every local suite, near-duplicate openings included
     assert.doesNotThrow(
-      () => endpoint._internals.validateGeneratedJourneySuite(suite, { lang, availablePersonalization: new Set(['desire']) }),
+      () => endpoint._internals.validateGeneratedJourneySuite(framed(suite, lang), { lang, availablePersonalization: new Set(['desire']) }),
       `${label}: a suite local passa nos validadores do servidor`
     );
     // the opener of an affirmation ("No meu ritmo, eu...") never echoes later in the same affirmation
@@ -295,7 +321,7 @@ for (const lang of ['pt', 'en']) {
         );
       }
     });
-    const visionTexts = suite.visions.map((item) => skeleton(item.story.slice(FUTURE_FRAME[lang].length), person, lang));
+    const visionTexts = suite.visions.map((item) => skeleton(item.story, person, lang));
     const affirmationTexts = suite.affirmations.map((item) => skeleton(item.text, person, lang));
     for (const [kind, texts] of [['visoes', visionTexts], ['afirmacoes', affirmationTexts]]) {
       const counts = new Map();
@@ -320,7 +346,7 @@ for (const lang of ['pt', 'en']) {
   });
   const byArea = (pick) =>
     JOURNEY_CATEGORIES.map((category, areaIndex) => suites.map((suite, index) => pick(suite, areaIndex, VARIETY_PEOPLE[index])));
-  const visionSkeletons = byArea((suite, i, person) => skeleton(suite.visions[i].story.slice(FUTURE_FRAME[lang].length), person, lang));
+  const visionSkeletons = byArea((suite, i, person) => skeleton(suite.visions[i].story, person, lang));
   const affirmationSkeletons = byArea((suite, i, person) => skeleton(suite.affirmations[i].text, person, lang));
   const titles = byArea((suite, i) => fold(suite.visions[i].title));
   const average = (groups, same) => groups.reduce((sum, group) => sum + pairRate(group, same), 0) / groups.length;
@@ -417,6 +443,17 @@ assert.strictEqual(
   'dc26061aca0f2b6143d942e4c688d2758e0ce98cb1bd112696eff9fd3e55fbc4',
   'o gerador congelado reproduz byte a byte o que o app publicado monta (textos e visualBrief)'
 );
+// 1.0.3 (30/11): the v2 banks are frozen too (utils/personalContentSuiteV2.js); golden hash taken from the original
+// code (utils/personalContentSuite.js at 29564c7) for these 28 people in both languages, with the area of the desire.
+const frozenV2Outputs = [];
+for (const [category, desire, answers] of [...FROZEN_PEOPLE, ...VARIETY_PEOPLE]) {
+  for (const lang of ['pt', 'en']) frozenV2Outputs.push(frozenV2.createPersonalContentSuite({ desire, profile: answers, lang, category }));
+}
+assert.strictEqual(
+  crypto.createHash('sha256').update(JSON.stringify(frozenV2Outputs), 'utf8').digest('hex'),
+  '2b277269ebd106399795fc05dcef8c97931d831c302bee89dd87a1dc07966b3d',
+  'o gerador v2 congelado reproduz byte a byte o que a 1.0.2 monta'
+);
 // the new banks keep the image briefs of the same answers: no paid image is redone because a text changed
 for (const [category, desire, answers] of [...FROZEN_PEOPLE, ...VARIETY_PEOPLE]) {
   for (const lang of ['pt', 'en']) {
@@ -458,7 +495,7 @@ assert.deepStrictEqual(
   'quem ja tem a jornada: a suite local fica como estava (textos e visualBrief)'
 );
 const newSuites = suitesFor(undefined);
-assert.strictEqual(newSuites.localVersion, 2, 'uma manifestacao nova recebe os bancos novos');
+assert.strictEqual(newSuites.localVersion, 3, 'uma manifestacao nova recebe os bancos novos (v3)');
 assert.deepStrictEqual(
   newSuites.pt.visions.map((item) => item.story),
   createPersonalContentSuite({ desire: frozenPerson[1], profile: frozenPerson[2], lang: 'pt', category: frozenPerson[0] })
@@ -470,8 +507,30 @@ assert.notDeepStrictEqual(
   keptSuites.pt.visions.map((item) => item.story),
   'os dois geradores escrevem textos diferentes'
 );
-assert.deepStrictEqual(suitesFor(newSuites), newSuites, 'a versao 2 salva continua 2');
+assert.deepStrictEqual(suitesFor(newSuites), newSuites, 'a versao 3 salva continua 3');
 assert.deepStrictEqual(suitesFor(keptSuites), keptSuites, 'a versao 1 salva continua 1');
+// a suite born on the 1.0.2 (localVersion 2) keeps the v2 texts, frame included, and stays 2
+const v2Stored = {
+  originLang: 'pt',
+  localVersion: 2,
+  pt: personalJourney.normalizePersonalJourneySuite(
+    null,
+    frozenV2.createPersonalContentSuite({ desire: frozenPerson[1], profile: frozenPerson[2], lang: 'pt', category: frozenPerson[0] })
+  ),
+  en: personalJourney.normalizePersonalJourneySuite(
+    null,
+    frozenV2.createPersonalContentSuite({ desire: '', profile: {}, lang: 'en', category: frozenPerson[0] })
+  ),
+};
+assert.deepStrictEqual(suitesFor(v2Stored), v2Stored, 'quem nasceu na 1.0.2: a suite local v2 fica como estava');
+assert.ok(
+  suitesFor(v2Stored).pt.visions.every((item) => item.story.startsWith(FUTURE_FRAME.pt)),
+  'a v2 salva continua com a moldura que ela conhece'
+);
+assert.ok(
+  newSuites.pt.visions.every((item) => !item.story.includes(FUTURE_FRAME.pt)),
+  'a manifestacao nova (v3) nao tem moldura'
+);
 
 // Fix round 1 (21/10): grammar and meaning over a large sample of answers people really give: the chips exactly as
 // the onboarding stores them (multiple choices joined as it joins them) and free text, in Portuguese with Portuguese
@@ -576,10 +635,11 @@ for (const lang of ['pt', 'en']) {
     const affirmations = suite.affirmations.map((item) => item.text);
     const all = [...visions, ...affirmations];
     try {
-      endpoint._internals.validateGeneratedJourneySuite(suite, { lang, availablePersonalization: new Set(['desire']) });
+      endpoint._internals.validateGeneratedJourneySuite(framed(suite, lang), { lang, availablePersonalization: new Set(['desire']) });
     } catch (error) {
       note(`recusada pelo validador do servidor (${error.evaluation ? error.evaluation.issues[0].code : error.message})`, all.join(' / '));
     }
+    v3SuiteProblems(suite, lang).forEach((problem) => note(`modelo local v3: ${problem.split(':')[0].replace(/\d+/g, 'N')}`,`${problem} / ${visions.join(' / ')}`));
     visionCount += visions.length;
     directionCount += visions.filter((text) => DIRECTION.test(text)).length;
     for (const text of all) {
@@ -676,6 +736,168 @@ for (const lang of ['pt', 'en']) {
     `${lang}: frases quebradas na amostra grande`
   );
 }
+
+// 1.0.3 (30/11): the copy rules of the prompts (daily session, long suite) and the local models v3. The owner's
+// brief: emotional, self-esteem, "what she wanted to hear", built from her answers, inside honest enchantment.
+const prompts = require('../api/_celeste-prompts');
+const { DAILY_TEXT_LIMITS, validDailyTexts, localDailyTexts } = require('../utils/dailySession');
+const { WEEKLY_JOURNEYS } = loadExpoModule('constants/weeklyJourneys.js');
+const dailyRules = prompts.dailySessionInstructions({ lang: 'pt' }).join('\n');
+assert.strictEqual(prompts.DAILY_SESSION_PROMPT_VERSION, 'celeste-daily-session-v1');
+// the eight rules of spec 7, each by its key passage, in any order
+for (const [label, pattern] of [
+  ['1 segunda pessoa, frases para serem ouvidas', /second person[^\n]*to be heard aloud/i],
+  ['2 reconhecimento: algo concreto de ontem, em parafrase, o valor que mostra nela', /recognition begins with one concrete thing she said[^\n]*paraphrase[^\n]*never repeat the name of another person[^\n]*effort, courage, care, consistency/i],
+  ['3 merecimento e valor proprio, nunca "merece e vai receber"', /Worthiness is her own value and never depends on a result[^\n]*Never write that she deserves something and will therefore receive it/],
+  ['4 dia dificil: acolher primeiro, sem animacao forcada', /difficult day[^\n]*welcome it first[^\n]*No forced cheer[^\n]*everything happens for a reason/],
+  ['5 afirmacoes na 1a pessoa e no presente, sem resultado pronto', /first person and in the present tense[^\n]*Never state that the outcome already exists, is already hers, is on its way, or will come because she repeats/],
+  ['6 fechamento: um gesto pequeno de hoje, coerente com a jornada', /closing ties her worth to ONE small gesture she can do today[^\n]*journey micro-action/],
+  ['7 proibido: promessa, saude, dinheiro, prazo, destino, universo, diagnostico, conselho, urgencia', /Forbidden: any promise of results, health[^\n]*money, a deadline or a destiny[^\n]*universe[^\n]*diagnosis[^\n]*medical, legal, financial[^\n]*urgency[^\n]*forbiddenClaims/],
+  ['8 primeira sessao: reconhecer o que ela escreveu no onboarding', /First session \(checkin is null\)[^\n]*onboarding/],
+]) {
+  assert.match(dailyRules, pattern, `sessao diaria: regra ${label}`);
+}
+const L = DAILY_TEXT_LIMITS;
+assert.ok(
+  dailyRules.includes(
+    `recognition ${L.recognition[0]} to ${L.recognition[1]}; each of the three affirmations ${L.affirmation[0]} to ${L.affirmation[1]}; closing ${L.closing[0]} to ${L.closing[1]}`
+  ),
+  'os tamanhos pedidos no prompt sao os de DAILY_TEXT_LIMITS'
+);
+assert.match(dailyRules, /usedAffirmations/, 'o prompt proibe repetir as afirmacoes usadas');
+assert.match(dailyRules, /eu vou/, 'pt: as formas de futuro proibidas sao as do portugues');
+assert.match(prompts.dailySessionInstructions({ lang: 'en' }).join('\n'), /I will/, 'en: as formas de futuro proibidas sao as do ingles');
+const sentinel = 'SENTINELA_DELA_123';
+const withData = [
+  ...prompts.dailySessionInstructions({ lang: 'pt', desire: sentinel, checkin: { text: sentinel }, usedAffirmations: [sentinel] }),
+  ...prompts.longSuiteVisionInstructions({ lang: 'pt', desire: sentinel, preserveVisualBriefs: [{ visualBrief: sentinel }] }),
+  ...prompts.longSuiteAffirmationInstructions({ lang: 'pt', desire: sentinel }),
+].join('\n');
+assert.ok(!withData.includes(sentinel), 'nenhum dado dela entra nas instrucoes (vai no JSON, tratado como dado)');
+
+const visionRules = prompts.longSuiteVisionInstructions({ lang: 'pt' }).join('\n');
+const affirmationRules = prompts.longSuiteAffirmationInstructions({ lang: 'pt' }).join('\n');
+assert.match(visionRules, /\b250 to 300 words\b/, 'suite longa: visoes de 250-300 palavras');
+assert.doesNotMatch(
+  `${visionRules}\n${affirmationRules}`,
+  /Imagine uma possibilidade|Imagine one possibility/i,
+  'suite longa: sem a moldura fixa'
+);
+assert.match(visionRules, /no fixed opening line/, 'suite longa: cada visao abre de um jeito');
+assert.match(visionRules, /never a prediction/, 'suite longa: possibilidade, nunca previsao');
+assert.match(affirmationRules, /\b25 to 45 words\b/, 'suite longa: afirmacoes de 25-45 palavras');
+assert.match(affirmationRules, /At most three of the six affirmations may begin with Eu or I/);
+for (const [label, rules] of [['visoes', visionRules], ['afirmacoes', affirmationRules]]) {
+  assert.match(rules, /Worthiness is her own value and never depends on a result/, `suite longa (${label}): merecimento`);
+  assert.match(rules, /Forbidden: any promise of results/, `suite longa (${label}): proibicoes`);
+  assert.match(rules, /something she would be glad to hear and that is also true/, `suite longa (${label}): autoestima com verdade`);
+}
+assert.match(affirmationRules, /Never state that the outcome already exists/, 'suite longa: regra 5 nas afirmacoes');
+assert.match(visionRules, /second person/, 'suite longa: regra 1 nas visoes');
+assert.match(
+  prompts.longSuiteVisionInstructions({ lang: 'pt', preserveVisualBriefs: [{ category: 'Love', kind: 'vision', visualBrief: 'x' }] }).join('\n'),
+  /fits the visualBrief given for its area in preserveVisualBriefs/,
+  'atualizacao unica: a visao cabe na imagem que ja existe'
+);
+assert.doesNotMatch(visionRules, /preserveVisualBriefs/, 'sem imagens a preservar, nada sobre elas');
+
+// risk in the check-in: the server answers care without calling the provider (Task 10)
+for (const text of ['quero sumir', 'Hoje eu so queria desaparecer', 'nao aguento mais', 'penso em me matar']) {
+  assert.ok(prompts.CARE_SIGNALS.pt.test(text), `cuidado (pt): "${text}"`);
+}
+for (const text of ['I want to disappear', "I can't go on", 'I can’t take it anymore', 'I don’t want to live anymore', 'sometimes I want to hurt myself']) {
+  assert.ok(prompts.CARE_SIGNALS.en.test(text), `cuidado (en): "${text}"`);
+}
+for (const [lang, text] of [['pt', 'Foi um dia cansativo, mas consegui caminhar e me senti melhor'], ['en', 'Tired today, but I walked and felt lighter']]) {
+  assert.ok(!prompts.CARE_SIGNALS[lang].test(text), `sem alarme falso (${lang}): "${text}"`);
+}
+assert.ok(!prompts.CARE_SIGNALS.pt.global && !prompts.CARE_SIGNALS.en.global, 'sem flag g: o mesmo teste nao muda de resposta');
+
+// local daily texts (no AI consent or the AI failed): valid, deterministic, never a used affirmation, her own word
+const tooLong = { recognition: 'a'.repeat(200), affirmations: ['b'.repeat(70), 'c'.repeat(70), 'd'.repeat(131)], closing: 'e'.repeat(100) };
+assert.strictEqual(validDailyTexts(tooLong), false, 'afirmacao de 131 caracteres e recusada');
+assert.strictEqual(validDailyTexts({ ...tooLong, affirmations: tooLong.affirmations.slice(0, 2) }), false, 'tres afirmacoes, nem mais nem menos');
+assert.strictEqual(validDailyTexts({ ...tooLong, affirmations: ['b'.repeat(70), 'c'.repeat(70), 'd'.repeat(130)] }), true);
+assert.strictEqual(validDailyTexts({ ...tooLong, recognition: 'a'.repeat(179), affirmations: ['b'.repeat(70), 'c'.repeat(70), 'd'.repeat(130)] }), false);
+const DAILY = {
+  pt: {
+    desire: 'abrir minha confeitaria',
+    checkin: 'Ontem consegui terminar a receita nova mesmo cansada do trabalho',
+    used: ['Eu me trato com a paciência que ofereço a quem amo, mesmo nos dias corridos.'],
+  },
+  en: {
+    desire: 'open my bakery',
+    checkin: 'Yesterday I finished the new recipe even though work wore me out',
+    used: ['I treat myself with the patience I offer the people I love, even on busy days.'],
+  },
+};
+const keyOf = (text) => fold(text).replace(/[^a-z0-9]+/g, ' ').trim();
+for (const lang of ['pt', 'en']) {
+  const { desire, checkin, used } = DAILY[lang];
+  const action = WEEKLY_JOURNEYS[0].days[0].action[lang];
+  const checkinWords = new Set(wordsFolded(checkin));
+  let usedAffirmations = [...used];
+  const seen = { recognition: new Set(), affirmations: new Set() };
+  for (let number = 1; number <= 20; number += 1) {
+    const input = { desire, lang, checkinText: checkin, journeyAction: action, usedAffirmations, number };
+    const texts = localDailyTexts(input);
+    const label = `${lang} sessao ${number}`;
+    assert.ok(validDailyTexts(texts), `${label}: textos locais dentro dos limites ${JSON.stringify(texts)}`);
+    assert.deepStrictEqual(localDailyTexts({ ...input }), texts, `${label}: deterministico`);
+    assert.strictEqual(texts.source, 'local');
+    assert.strictEqual(texts.lang, lang);
+    assert.strictEqual(new Set(texts.affirmations.map(keyOf)).size, 3, `${label}: tres afirmacoes diferentes`);
+    for (const affirmation of texts.affirmations) {
+      assert.ok(!usedAffirmations.map(keyOf).includes(keyOf(affirmation)), `${label}: repetiu uma afirmacao usada: ${affirmation}`);
+      assert.match(affirmation, lang === 'pt' ? /\b(eu|meu|minha|me|mim|comigo)\b/i : /\b(I|my|me|myself)\b/, `${label}: primeira pessoa`);
+      assert.doesNotMatch(affirmation, lang === 'pt' ? /\b(eu vou|serei|terei|estarei|conseguirei)\b/i : /\b(I will|I'll|I am going to)\b/i);
+    }
+    const quoted = [...texts.recognition.matchAll(/“([^”]+)”/g)].map((match) => fold(match[1]));
+    assert.ok(quoted.some((word) => checkinWords.has(word)), `${label}: cita uma palavra do check-in dela: ${texts.recognition}`);
+    assert.ok(texts.closing.includes(action), `${label}: o fechamento leva a micro-acao da jornada`);
+    assert.strictEqual(texts.care, false);
+    seen.recognition.add(texts.recognition);
+    texts.affirmations.forEach((item) => seen.affirmations.add(item));
+    usedAffirmations = [...usedAffirmations, ...texts.affirmations].slice(-6);
+  }
+  assert.ok(seen.recognition.size >= 10, `${lang}: reconhecimentos variados em 20 sessoes (${seen.recognition.size})`);
+  assert.ok(seen.affirmations.size >= 15, `${lang}: afirmacoes variadas em 20 sessoes (${seen.affirmations.size})`);
+  // every micro-action of every weekly journey fits the closing; first session, short answer and a long desire too
+  for (const theme of WEEKLY_JOURNEYS) {
+    theme.days.forEach((day, index) => {
+      const texts = localDailyTexts({ desire, lang, checkinText: checkin, journeyAction: day.action[lang], usedAffirmations: [], number: index + 1 });
+      assert.ok(validDailyTexts(texts), `${lang} ${theme.id} dia ${index + 1}: ${JSON.stringify(texts)}`);
+    });
+  }
+  for (const [label, extra] of [
+    ['primeira sessao', { checkinText: null }],
+    ['resposta curta', { checkinText: lang === 'pt' ? 'foi bom' : 'it was good' }],
+    ['sem micro-acao', { journeyAction: '' }],
+    ['sem desejo', { desire: '' }],
+    ['desejo longo', { desire: `${desire} `.repeat(14).trim() }],
+  ]) {
+    for (let number = 1; number <= 6; number += 1) {
+      const texts = localDailyTexts({ desire, lang, checkinText: checkin, journeyAction: action, usedAffirmations: [], number, ...extra });
+      assert.ok(validDailyTexts(texts), `${lang} ${label} ${number}: ${JSON.stringify(texts)}`);
+    }
+  }
+  // a risk signal: no quote of her words, no cheer, care flagged for the fixed welcome text (Task 10)
+  const careText = lang === 'pt' ? 'quero sumir de tudo, nada faz sentido' : 'I want to disappear, nothing makes sense';
+  const care = localDailyTexts({ desire, lang, checkinText: careText, journeyAction: action, usedAffirmations: [], number: 3 });
+  assert.ok(validDailyTexts(care), `${lang}: cuidado ainda dentro dos limites`);
+  assert.strictEqual(care.care, true, `${lang}: sinal de risco marca care`);
+  assert.doesNotMatch(care.recognition, /sumir|disappear|“/i, `${lang}: com risco, nada das palavras dela no texto`);
+}
+
+// local suite v3: no frame, varied openings, 110-160 words, at most three affirmations beginning with Eu/I
+for (const lang of ['pt', 'en']) {
+  for (const [category, desire, answers] of [...VARIETY_PEOPLE, ...FROZEN_PEOPLE]) {
+    const suite = createPersonalContentSuite({ desire, profile: answers, lang, category });
+    assert.deepStrictEqual(v3SuiteProblems(suite, lang), [], `${lang} "${desire}": modelo local v3`);
+    assert.deepStrictEqual(createPersonalContentSuite({ desire, profile: { ...answers }, lang, category }), suite, `${lang} "${desire}": estavel`);
+  }
+}
+console.log('prompts 1.0.3: ok (sessao diaria, suite longa, modelos v3)');
 
 const requestBody = {
   desire: 'viver com liberdade e construir uma familia',

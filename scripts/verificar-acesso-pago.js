@@ -1438,7 +1438,8 @@ test('gerar-cena and traduzir-cena serve verified Android texts; the Living Mirr
   process.env.GEMINI_PAID_DATA_TERMS_ACCEPTED = '1';
   const sceneRoute = require('../api/gerar-cena');
   const translationRoute = require('../api/traduzir-cena');
-  const { createPersonalContentSuite } = require('../utils/personalContentSuite');
+  // the frozen v2 local generator still writes the server's format 1 (future frame): a valid AI suite stand-in
+  const { createPersonalContentSuite } = require('../utils/personalContentSuiteV2');
 
   // the Anchor Scene with the 6+6 suite, written for her and consented on Android
   playIntegrity.resetForTests();
