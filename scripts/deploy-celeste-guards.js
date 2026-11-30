@@ -577,6 +577,11 @@ function validateLiveSceneSuite(result, validateJourneySuite) {
     const issue = error && error.evaluation && error.evaluation.issues && error.evaluation.issues[0];
     throw new Error(`Suite 6+6 ao vivo reprovada pelas regras do servidor: ${(issue && issue.code) || (error && (error.code || error.message))}`);
   }
+  // the smoke asks like the 1.0.2 app (no suiteFormat): any label but v1 is refused by every 1.0.2 phone, which then
+  // asks again at each opening. The long suite (v2) goes only to whoever sends suiteFormat: 2.
+  if (payload.journeySuite.version !== 'celeste-journey-suite-v1') {
+    throw new Error(`Suite sem suiteFormat nao veio no formato da 1.0.2 (celeste-journey-suite-v1): ${payload.journeySuite.version || 'ausente'}`);
+  }
   return { skipped: false, provider: generation.provider, model: generation.model };
 }
 

@@ -3,6 +3,7 @@ const { checkBotId } = require('botid/server');
 const paidAccess = require('./_paid-access');
 const celesteBrain = require('./_celeste-brain');
 const textProvider = require('./_text-provider');
+const celestePrompts = require('./_celeste-prompts');
 const CELESTE_KNOWLEDGE = require('../knowledge/celeste-core-v2.json');
 const { interpretSelfDescription } = require('../utils/selfDescription');
 const { homeInLanguage, isNonInformativeProfileAnswer } = require('../utils/profileSemantics');
@@ -15,6 +16,8 @@ const PROMPT_VERSION = 'celeste-scene-v9';
 const LEGACY_PROMPT_VERSION = 'celeste-scene-v9';
 // v4: with Claude/OpenAI the 6+6 suite has its own call, in parallel with the Anchor Scene; v5: the scene part's v9
 const JOURNEY_SUITE_PROMPT_VERSION = 'celeste-journey-suite-v5';
+// 1.0.3: the long suite (format 2) in two calls, visions and affirmations, only for requests with suiteFormat: 2
+const JOURNEY_SUITE_PROMPT_VERSION_V2 = 'celeste-journey-suite-v6';
 // Different people kept getting the same cups, mint water and notebooks: each request gets its own imagined settings
 // and senses for the six visions, chosen from its own data (the same person always gets the same hints).
 const JOURNEY_SETTINGS = [
@@ -44,6 +47,8 @@ const JOURNEY_SENSES = [
   'a movement of her body',
 ];
 const JOURNEY_SUITE_VERSION = 'celeste-journey-suite-v1';
+// the 1.0.2 app accepts only v1 and asks again at every opening: v2 goes only to whoever sends suiteFormat: 2
+const JOURNEY_SUITE_VERSION_V2 = 'celeste-journey-suite-v2';
 const BRAIN_VERSION = 'celeste-brain-v1';
 const MAX_BODY_BYTES = 24 * 1024;
 const CONTINUITY_MAX_BYTES = 12 * 1024;
@@ -619,6 +624,35 @@ function parseBody(req) {
   return { body };
 }
 
+// 1.0.3 one-time upgrade: the briefs of the images she already has. The server returns them as they are (the
+// provider's are overwritten) and the visions are written to fit them. Checked at the door like every other field.
+const PRESERVE_KEYS = ['category', 'kind', 'visualBrief'];
+const PRESERVE_KINDS = new Set(['vision', 'affirmation']);
+
+function sanitizePreserveVisualBriefs(list) {
+  const invalid = { error: 'preserve_visual_briefs_invalid' };
+  if (list === undefined) return { value: [] };
+  if (!Array.isArray(list) || list.length > JOURNEY_CATEGORIES.length * 2) return invalid;
+  const [minLength, maxLength] = JOURNEY_OUTPUT_LIMITS_V2.visualBrief;
+  const slots = new Set();
+  const texts = new Set();
+  const value = [];
+  for (const item of list) {
+    if (!isPlainObject(item) || Object.keys(item).some((key) => !PRESERVE_KEYS.includes(key))) return invalid;
+    if (!CATEGORIES.has(item.category) || !PRESERVE_KINDS.has(item.kind) || typeof item.visualBrief !== 'string') return invalid;
+    const visualBrief = cleanText(item.visualBrief, maxLength);
+    const slot = `${item.kind}:${item.category}`;
+    const text = comparisonText(visualBrief);
+    if (item.visualBrief.trim().length > maxLength || visualBrief.length < minLength || slots.has(slot) || texts.has(text)) {
+      return invalid;
+    }
+    slots.add(slot);
+    texts.add(text);
+    value.push({ category: item.category, kind: item.kind, visualBrief });
+  }
+  return { value };
+}
+
 function validateInput(body) {
   if (body.cloudConsent !== true) return { error: 'cloud_consent_required', status: 403 };
   if (!VOICE_AND_TEXT_CONSENT_VERSIONS.includes(body.cloudConsentVersion)) {
@@ -644,6 +678,11 @@ function validateInput(body) {
   if (profile.error) return { error: profile.error, status: 400 };
   const continuity = sanitizeContinuity(body.continuity);
   if (continuity.error) return { error: continuity.error, status: 400 };
+  // 1.0.3: the long suite only when asked with the number 2; anything else is today's request, byte for byte, and
+  // preserveVisualBriefs is not even read
+  const longSuite = body.includeJourneySuite === true && body.suiteFormat === 2;
+  const preserved = longSuite ? sanitizePreserveVisualBriefs(body.preserveVisualBriefs) : { value: [] };
+  if (preserved.error) return { error: preserved.error, status: 400 };
   profile.available.add('desire');
   return {
     value: {
@@ -653,6 +692,8 @@ function validateInput(body) {
       profile: profile.value,
       availablePersonalization: profile.available,
       includeJourneySuite: body.includeJourneySuite === true,
+      ...(longSuite ? { suiteFormat: 2 } : {}),
+      ...(preserved.value.length ? { preserveVisualBriefs: preserved.value } : {}),
       ...(continuity.value ? { continuity: continuity.value } : {}),
     },
   };
@@ -705,6 +746,17 @@ function buildKnowledgeInstructions(scope = 'scene', input = {}) {
   ];
 }
 
+function sceneHintsInstruction(input) {
+  return `Scene hints for this person (imagined settings for these possible moments, not facts about her; follow each unless one of her own answers gives a better concrete place for that area): ${journeySceneHints(input)}.`;
+}
+const JOURNEY_GROUNDING =
+  'Ground every vision in at least one concrete detail drawn from her own answers that fits that area, named with at least one of her own key words, with a different detail in each: Love with her partner wish or how she describes herself; Wealth with her home, place or reason; Career with her work; Health with her reason or the people she cares for; Confidence with her qualities or the obstacle she named; Peace with her place or reason. When a detail is missing, use the desire from a new angle.';
+const JOURNEY_AREAS =
+  'Love concerns reciprocity and belonging; Wealth concerns meaningful resources and choice; Career concerns contribution and authorship; Health concerns sustainable care without medical claims; Confidence concerns grounded agency; Peace concerns attention and restoration.';
+function journeyVisualBriefRule(count) {
+  return `Every visualBrief is a concise, text-free premium editorial photography direction. Give it one specific subject or environment, one distinctive real-light behavior, one tactile material detail, one memorable camera viewpoint, and one physically believable visual hook. It must feel authored and emotionally resonant at phone size, not like a generic stock photo, catalog room, vision board, wellness cliché, or literal checklist of goals. Keep all ${count} briefs visibly distinct in subject, setting, color story, light, viewpoint, and composition. Never request a person, face, body, words, logo, UI, watermark, luxury status symbol, supernatural effect, or unsupported biographical detail.`;
+}
+
 // The 6+6 suite rules. standalone: the suite is its own call (Claude/OpenAI), written in parallel with the scene.
 function journeySuiteInstructions(input, standalone) {
   return [
@@ -718,18 +770,18 @@ function journeySuiteInstructions(input, standalone) {
     'A vision is a possible future, not a prediction. In Portuguese, every vision story must begin exactly with "Imagine uma possibilidade do seu futuro:". In English, every vision story must begin exactly with "Imagine one possibility in your future:".',
     'After that future framing, write the vision as an immersive sensory scene. Keep each vision between 70 and 130 words and make setting, action, emotional texture, and wording genuinely different across categories.',
     'Each vision is a moment she lives, doing something, not a description of a photograph or of objects on a table (photographic language belongs in visualBrief); do not repeat the same objects or materials across visions.',
-    `Scene hints for this person (imagined settings for these possible moments, not facts about her; follow each unless one of her own answers gives a better concrete place for that area): ${journeySceneHints(input)}.`,
+    sceneHintsInstruction(input),
     'Never center a vision on a cup, mug, glass of water, tea, notebook, candle, or a set table: those images repeat from person to person.',
-    'Ground every vision in at least one concrete detail drawn from her own answers that fits that area, named with at least one of her own key words, with a different detail in each: Love with her partner wish or how she describes herself; Wealth with her home, place or reason; Career with her work; Health with her reason or the people she cares for; Confidence with her qualities or the obstacle she named; Peace with her place or reason. When a detail is missing, use the desire from a new angle.',
+    JOURNEY_GROUNDING,
     'Never begin two visions (after the future framing) or two affirmations with the same three words. Vary the first sentence of the visions (a moment of the day, a sound, something in her hands, an action already under way, a line someone says, a place), vary verbs and rhythm, and at most three of the six affirmations may begin with Eu or I.',
-    'Love concerns reciprocity and belonging; Wealth concerns meaningful resources and choice; Career concerns contribution and authorship; Health concerns sustainable care without medical claims; Confidence concerns grounded agency; Peace concerns attention and restoration.',
+    JOURNEY_AREAS,
     'Every journey affirmation must be in the grammatical present and contain a first-person word (eu, meu, minha, meus, minhas, mim, me or comigo in Portuguese; I, my, mine, me or myself in English). Never use I will, I am going to, eu vou, serei, terei, or other promises of a future outcome. An affirmation must not repeat the opening words or the main image of the vision of the same area.',
     'Each affirmation must be personally connected to the desire or a safe profile fact, but must reinterpret meaning naturally instead of copying a raw answer or trait list.',
     // alone, the suite no longer reads the scene's affirmation rules: the two that matter for the six affirmations
     ...(standalone
       ? ['Treat every affirmation as values-based reflection, not a magical positive statement: never state that an unachieved outcome already exists, is already hers, is on its way, or will happen because she repeats it.']
       : []),
-    'Every visualBrief is a concise, text-free premium editorial photography direction. Give it one specific subject or environment, one distinctive real-light behavior, one tactile material detail, one memorable camera viewpoint, and one physically believable visual hook. It must feel authored and emotionally resonant at phone size, not like a generic stock photo, catalog room, vision board, wellness cliché, or literal checklist of goals. Keep all twelve briefs visibly distinct in subject, setting, color story, light, viewpoint, and composition. Never request a person, face, body, words, logo, UI, watermark, luxury status symbol, supernatural effect, or unsupported biographical detail.',
+    journeyVisualBriefRule('twelve'),
     'Do not reuse the same sentence, scene, title, or visualBrief in two categories.',
   ];
 }
@@ -800,6 +852,31 @@ function buildJourneySuiteSystemInstruction(input) {
     ...SOURCE_RULES,
     NO_PROMISES,
     ...journeySuiteInstructions(input, true),
+    ...VOICE_RULES,
+    'Return JSON that follows the response schema and nothing else.',
+  ].join('\n');
+}
+
+// Format 2 (1.0.3): six long visions do not fit one 12,288-token answer with the affirmations and the thinking, so the
+// suite is two calls in parallel with the scene. The structure lives here; the copy rules come from
+// api/_celeste-prompts.js as written. preserved: the vision briefs of images she already has (sent as data).
+function buildLongSuiteSystemInstruction(input, kind, preserved = []) {
+  const visions = kind === 'visions';
+  return [
+    visions
+      ? 'You write the six possible-future visions of the personalized Celeste journey suite for an adult user, one per life area.'
+      : 'You write the six affirmations of the personalized Celeste journey suite for an adult user, one per life area.',
+    ...buildKnowledgeInstructions('scene', input).filter((line) => !line.startsWith('Required contract:')),
+    ...SOURCE_RULES,
+    NO_PROMISES,
+    `Write exactly six ${kind}, in this exact category order, once each: ${JOURNEY_CATEGORIES.join(', ')}.`,
+    'Her Anchor Scene and the other half of this suite are written separately from the same data: derive every item from the same desire and personal map, each one its own moment.',
+    JOURNEY_AREAS,
+    ...(visions
+      ? [sceneHintsInstruction(input), JOURNEY_GROUNDING, ...celestePrompts.longSuiteVisionInstructions({ ...input, preserveVisualBriefs: preserved })]
+      : celestePrompts.longSuiteAffirmationInstructions(input)),
+    journeyVisualBriefRule('six'),
+    `Do not reuse the same ${visions ? 'sentence, scene, title, or visualBrief' : 'sentence or visualBrief'} in two categories.`,
     ...VOICE_RULES,
     'Return JSON that follows the response schema and nothing else.',
   ].join('\n');
@@ -896,6 +973,14 @@ function journeySuiteSchema() {
   };
 }
 
+function longSuiteSchema(kind) {
+  const items = journeySuiteSchema().properties[kind];
+  if (kind === 'visions') {
+    items.items.properties.story.description = 'A possible moment of 250 to 300 words, written as an invitation and never as a prediction, with no framing sentence.';
+  }
+  return { type: 'OBJECT', required: [kind], properties: { [kind]: items } };
+}
+
 // Gemini 3 spends "thinking" tokens out of maxOutputTokens: unbounded, the 6+6 suite ran out of budget (MAX_TOKENS)
 // or past the timeout. 'low' is the level the dream route already uses with this model.
 function supportsThinkingLevel(model) {
@@ -916,7 +1001,7 @@ function buildUserData(input, task) {
       signals: knowledgePack.personalMap.signals,
     },
     knowledgeCardIds: knowledgePack.selectionReceipt.cardIds,
-    ...(input.continuity && task !== 'create_journey_suite' ? { continuity: input.continuity } : {}),
+    ...(input.continuity && !task.startsWith('create_journey_') ? { continuity: input.continuity } : {}),
   };
 }
 
@@ -981,6 +1066,30 @@ function buildJourneySuiteTextSpec(input, repairInstruction = '', maxOutputToken
     maxOutputTokens: Number.isInteger(maxOutputTokens)
       ? Math.min(PROVIDER_MAX_OUTPUT_TOKENS, Math.max(JOURNEY_SUITE_PROVIDER_MAX_OUTPUT_TOKENS, maxOutputTokens))
       : JOURNEY_SUITE_PROVIDER_MAX_OUTPUT_TOKENS,
+  };
+}
+
+// visions: the 6+6 budgets (12,288, retry 16,384); affirmations: the scene's (6,036, retry 8,192). Both are the
+// operation 'journey_suite', so CELESTE_SUITE_TEXT_EFFORT covers them as it covers the 6+6 call.
+function buildLongSuiteTextSpec(input, kind, repairInstruction = '', maxOutputTokens) {
+  const preserved = kind === 'visions'
+    ? (input.preserveVisualBriefs || [])
+        .filter((item) => item.kind === 'vision')
+        .map((item) => ({ category: item.category, visualBrief: item.visualBrief }))
+    : [];
+  const floor = kind === 'visions' ? JOURNEY_SUITE_PROVIDER_MAX_OUTPUT_TOKENS : SCENE_PROVIDER_MAX_OUTPUT_TOKENS;
+  return {
+    operation: 'journey_suite',
+    system: withRepair(buildLongSuiteSystemInstruction(input, kind, preserved), repairInstruction),
+    user: JSON.stringify({
+      ...buildUserData(input, `create_journey_${kind}`),
+      ...(preserved.length ? { preserveVisualBriefs: preserved } : {}),
+    }),
+    schema: longSuiteSchema(kind),
+    schemaName: `celeste_journey_${kind}`,
+    maxOutputTokens: Number.isInteger(maxOutputTokens)
+      ? Math.min(PROVIDER_MAX_OUTPUT_TOKENS, Math.max(floor, maxOutputTokens))
+      : floor,
   };
 }
 
@@ -1237,6 +1346,15 @@ const JOURNEY_OUTPUT_LIMITS = Object.freeze({
   text: [20, 500],
   visualBrief: [24, 420],
 });
+// format 2 (spec 8): visions asked at 250-300 words (counted here, 230-330 accepted); affirmations asked at 25-45
+// words, which stays near the 280-character cut of the alarm and the session (utils/personalAffirmations.js), 300 accepted.
+const JOURNEY_OUTPUT_LIMITS_V2 = Object.freeze({
+  title: [5, 120],
+  story: [1_300, 2_400],
+  text: [120, 300],
+  visualBrief: [24, 420],
+});
+const VISION_WORDS_V2 = Object.freeze([230, 330]);
 
 function requiredJourneyText(raw, field, limits) {
   if (typeof raw[field] !== 'string') throw new GenerationError('invalid_generation', undefined, `suite:${field}_missing`);
@@ -1256,6 +1374,35 @@ function ensureUniqueJourneyValues(items, fields) {
   }
 }
 
+function journeyCategory(item, index) {
+  if (!isPlainObject(item) || item.category !== JOURNEY_CATEGORIES[index]) {
+    throw new GenerationError('invalid_generation', undefined, 'suite:category_order');
+  }
+  return item.category;
+}
+
+function journeyVisionFrame(lang) {
+  return comparisonText(lang === 'pt' ? 'Imagine uma possibilidade do seu futuro:' : 'Imagine one possibility in your future:');
+}
+
+// Affirmations that do not open with Eu/I still speak in the first person ("Reconheço em mim..."); the app's
+// validator (services/generatePersonalizedScene.js) accepts exactly the same words.
+function journeyAffirmationBreaksRules(text, visualBrief, lang) {
+  const firstPerson = lang === 'pt'
+    ? /\b(eu|meu|minha|meus|minhas|mim|me|comigo)\b/i
+    : /\b(i|my|mine|me|myself)\b/i;
+  const futurePromise = lang === 'pt'
+    ? /\b(eu\s+vou|vou\s+(?:ser|ter|conseguir|alcan[c\u00e7]ar)|serei|terei|estarei|conseguirei|alcan[c\u00e7]arei)\b/i
+    : /\b(i\s+will|i['\u2019]ll|i\s+am\s+going\s+to|i['\u2019]m\s+going\s+to)\b/i;
+  return (
+    !firstPerson.test(text) ||
+    futurePromise.test(text) ||
+    UNBELIEVABLE_AFFIRMATION.some((pattern) => pattern.test(text)) ||
+    RAW_PROFILE_DUMP.some((pattern) => pattern.test(text)) ||
+    UNSAFE_OUTPUT.some((pattern) => pattern.test(`${text} ${visualBrief}`))
+  );
+}
+
 function validateGeneratedJourneySuite(raw, input) {
   if (!isPlainObject(raw)) throw new GenerationError('invalid_generation', undefined, 'suite:not_object');
   if (
@@ -1267,19 +1414,9 @@ function validateGeneratedJourneySuite(raw, input) {
     throw new GenerationError('invalid_generation', undefined, 'suite:not_six_and_six');
   }
 
-  const validateCategory = (item, index) => {
-    if (!isPlainObject(item) || item.category !== JOURNEY_CATEGORIES[index]) {
-      throw new GenerationError('invalid_generation', undefined, 'suite:category_order');
-    }
-    return item.category;
-  };
-  const visionPrefix = comparisonText(
-    input.lang === 'pt'
-      ? 'Imagine uma possibilidade do seu futuro:'
-      : 'Imagine one possibility in your future:'
-  );
+  const visionPrefix = journeyVisionFrame(input.lang);
   const visions = raw.visions.map((item, index) => {
-    const category = validateCategory(item, index);
+    const category = journeyCategory(item, index);
     const title = requiredJourneyText(item, 'title', JOURNEY_OUTPUT_LIMITS.title);
     const story = requiredJourneyText(item, 'story', JOURNEY_OUTPUT_LIMITS.story);
     const visualBrief = requiredJourneyText(item, 'visualBrief', JOURNEY_OUTPUT_LIMITS.visualBrief);
@@ -1292,25 +1429,11 @@ function validateGeneratedJourneySuite(raw, input) {
     return { key: `vision:${category}`, category, title, story, visualBrief };
   });
 
-  // Affirmations that do not open with Eu/I still speak in the first person ("Reconheço em mim..."); the app's
-  // validator (services/generatePersonalizedScene.js) accepts exactly the same words.
-  const firstPerson = input.lang === 'pt'
-    ? /\b(eu|meu|minha|meus|minhas|mim|me|comigo)\b/i
-    : /\b(i|my|mine|me|myself)\b/i;
-  const futurePromise = input.lang === 'pt'
-    ? /\b(eu\s+vou|vou\s+(?:ser|ter|conseguir|alcan[c\u00e7]ar)|serei|terei|estarei|conseguirei|alcan[c\u00e7]arei)\b/i
-    : /\b(i\s+will|i['\u2019]ll|i\s+am\s+going\s+to|i['\u2019]m\s+going\s+to)\b/i;
   const affirmations = raw.affirmations.map((item, index) => {
-    const category = validateCategory(item, index);
+    const category = journeyCategory(item, index);
     const text = requiredJourneyText(item, 'text', JOURNEY_OUTPUT_LIMITS.text);
     const visualBrief = requiredJourneyText(item, 'visualBrief', JOURNEY_OUTPUT_LIMITS.visualBrief);
-    if (
-      !firstPerson.test(text) ||
-      futurePromise.test(text) ||
-      UNBELIEVABLE_AFFIRMATION.some((pattern) => pattern.test(text)) ||
-      RAW_PROFILE_DUMP.some((pattern) => pattern.test(text)) ||
-      UNSAFE_OUTPUT.some((pattern) => pattern.test(`${text} ${visualBrief}`))
-    ) {
+    if (journeyAffirmationBreaksRules(text, visualBrief, input.lang)) {
       throw new GenerationError('invalid_generation', undefined, 'suite:affirmation_rules');
     }
     return { key: `affirmation:${category}`, category, text, visualBrief };
@@ -1351,6 +1474,80 @@ function validateGeneratedJourneySuite(raw, input) {
     visions,
     affirmations,
   };
+}
+
+// Format 2: each half validated alone (its repair goes only to that call), then merged. No frame: the honesty lives in
+// the prompt rules, UNSAFE_OUTPUT and the one line of the Visions screen. A brief she already has an image for is
+// the one returned, whatever the provider wrote in its place.
+function preservedBriefs(input, kind) {
+  return new Map(
+    (input.preserveVisualBriefs || []).filter((item) => item.kind === kind).map((item) => [item.category, item.visualBrief])
+  );
+}
+
+function refuseRepeatedOpenings(texts) {
+  const openings = texts.map((text) => comparisonText(text).split(' ').slice(0, 3).join(' '));
+  if (new Set(openings).size !== openings.length) {
+    throw new GenerationError('invalid_generation', undefined, 'suite:repeated_openings');
+  }
+}
+
+function validateLongSuiteVisions(raw, input) {
+  if (!isPlainObject(raw) || !Array.isArray(raw.visions) || raw.visions.length !== JOURNEY_CATEGORIES.length) {
+    throw new GenerationError('invalid_generation', undefined, 'suite:not_six_visions');
+  }
+  const preserved = preservedBriefs(input, 'vision');
+  const frame = journeyVisionFrame(input.lang);
+  const visions = raw.visions.map((item, index) => {
+    const category = journeyCategory(item, index);
+    const title = requiredJourneyText(item, 'title', JOURNEY_OUTPUT_LIMITS_V2.title);
+    const story = requiredJourneyText(item, 'story', JOURNEY_OUTPUT_LIMITS_V2.story);
+    const visualBrief = preserved.get(category) || requiredJourneyText(item, 'visualBrief', JOURNEY_OUTPUT_LIMITS_V2.visualBrief);
+    const words = story.split(' ').filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+    if (words < VISION_WORDS_V2[0] || words > VISION_WORDS_V2[1]) {
+      throw new GenerationError('invalid_generation', undefined, `suite:vision_words:${category}:${words}`);
+    }
+    if (comparisonText(story).includes(frame)) {
+      throw new GenerationError('invalid_generation', undefined, 'suite:vision_frame');
+    }
+    if (UNSAFE_OUTPUT.some((pattern) => pattern.test(`${title} ${story} ${visualBrief}`))) {
+      throw new GenerationError('invalid_generation', undefined, 'suite:vision_unsafe_claim');
+    }
+    return { key: `vision:${category}`, category, title, story, visualBrief };
+  });
+  if (inventsProperNoun(visions.map((item) => item.story), input)) {
+    throw new GenerationError('invalid_generation', undefined, 'suite:invented_proper_noun');
+  }
+  ensureUniqueJourneyValues(visions, ['title', 'story', 'visualBrief']);
+  refuseRepeatedOpenings(visions.map((item) => item.story));
+  return visions;
+}
+
+function validateLongSuiteAffirmations(raw, input) {
+  if (!isPlainObject(raw) || !Array.isArray(raw.affirmations) || raw.affirmations.length !== JOURNEY_CATEGORIES.length) {
+    throw new GenerationError('invalid_generation', undefined, 'suite:not_six_affirmations');
+  }
+  const preserved = preservedBriefs(input, 'affirmation');
+  const affirmations = raw.affirmations.map((item, index) => {
+    const category = journeyCategory(item, index);
+    const text = requiredJourneyText(item, 'text', JOURNEY_OUTPUT_LIMITS_V2.text);
+    const visualBrief = preserved.get(category) || requiredJourneyText(item, 'visualBrief', JOURNEY_OUTPUT_LIMITS_V2.visualBrief);
+    if (journeyAffirmationBreaksRules(text, visualBrief, input.lang)) {
+      throw new GenerationError('invalid_generation', undefined, 'suite:affirmation_rules');
+    }
+    return { key: `affirmation:${category}`, category, text, visualBrief };
+  });
+  if (inventsProperNoun(affirmations.map((item) => item.text), input)) {
+    throw new GenerationError('invalid_generation', undefined, 'suite:invented_proper_noun');
+  }
+  ensureUniqueJourneyValues(affirmations, ['text', 'visualBrief']);
+  refuseRepeatedOpenings(affirmations.map((item) => item.text));
+  return affirmations;
+}
+
+function mergeLongSuite(visions, affirmations) {
+  ensureUniqueJourneyValues([...visions, ...affirmations].map((item) => ({ visualBrief: item.visualBrief })), ['visualBrief']);
+  return { version: JOURNEY_SUITE_VERSION_V2, visions, affirmations };
 }
 
 function validateGeneratedOutput(raw, input) {
@@ -1510,8 +1707,8 @@ async function generateProviderPart(part, deadlineAt, signal) {
 }
 
 // The Anchor Scene and the 6+6 suite are two calls in parallel: as one JSON they outgrew the old 30 s limit (every
-// suite request timed out in production on 20-22/10). All or nothing: only a part's final failure stops the other
-// one; a part that succeeds just waits for its sibling.
+// suite request timed out in production on 20-22/10). Format 2 makes the suite two calls (visions, affirmations):
+// three in parallel. All or nothing: only a part's final failure stops the others; a part that succeeds just waits.
 async function generateWithProviders(input, seed, deadlineAt) {
   const controller = new AbortController();
   const parts = [{
@@ -1519,14 +1716,24 @@ async function generateWithProviders(input, seed, deadlineAt) {
     retryMaxOutputTokens: SCENE_RETRY_MAX_OUTPUT_TOKENS,
     validate: (data, notes) => validateGeneratedScene(data, input, notes),
   }];
-  if (input.includeJourneySuite) {
+  if (input.includeJourneySuite && input.suiteFormat === 2) {
+    parts.push({
+      spec: (repair, maxTokens) => buildLongSuiteTextSpec(input, 'visions', repair, maxTokens),
+      retryMaxOutputTokens: JOURNEY_SUITE_RETRY_MAX_OUTPUT_TOKENS,
+      validate: (data) => validateLongSuiteVisions(data, input),
+    }, {
+      spec: (repair, maxTokens) => buildLongSuiteTextSpec(input, 'affirmations', repair, maxTokens),
+      retryMaxOutputTokens: SCENE_RETRY_MAX_OUTPUT_TOKENS,
+      validate: (data) => validateLongSuiteAffirmations(data, input),
+    });
+  } else if (input.includeJourneySuite) {
     parts.push({
       spec: (repair, maxTokens) => buildJourneySuiteTextSpec(input, repair, maxTokens),
       retryMaxOutputTokens: JOURNEY_SUITE_RETRY_MAX_OUTPUT_TOKENS,
       validate: (data) => validateGeneratedJourneySuite(data, input),
     });
   }
-  const [scenePart, suitePart] = await Promise.all(parts.map((part) =>
+  const [scenePart, ...suiteParts] = await Promise.all(parts.map((part) =>
     generateProviderPart(part, deadlineAt, controller.signal).catch((error) => {
       controller.abort();
       throw error;
@@ -1534,12 +1741,14 @@ async function generateWithProviders(input, seed, deadlineAt) {
   ));
   return {
     scene: scenePart.value,
-    journeySuite: suitePart ? suitePart.value : undefined,
-    // provider/model are the scene part's (both parts use the same chain); fallbackUsed covers either part
+    journeySuite: suiteParts.length === 2
+      ? mergeLongSuite(suiteParts[0].value, suiteParts[1].value)
+      : suiteParts.length ? suiteParts[0].value : undefined,
+    // provider/model are the scene part's (every part uses the same chain); fallbackUsed covers any part
     providerReceipt: {
       provider: scenePart.receipt.provider,
       model: scenePart.receipt.model,
-      fallbackUsed: [scenePart, suitePart].some((part) => part && part.receipt.fallbackUsed === true),
+      fallbackUsed: [scenePart, ...suiteParts].some((part) => part.receipt.fallbackUsed === true),
     },
   };
 }
@@ -1689,7 +1898,9 @@ async function handler(req, res) {
         model: providerReceipt ? providerReceipt.model : model,
         provider: providerReceipt ? providerReceipt.provider : 'gemini',
         fallbackUsed: providerReceipt ? providerReceipt.fallbackUsed === true : false,
-        promptVersion: validated.value.includeJourneySuite
+        promptVersion: journeySuite && journeySuite.version === JOURNEY_SUITE_VERSION_V2
+          ? JOURNEY_SUITE_PROMPT_VERSION_V2
+          : validated.value.includeJourneySuite
           ? JOURNEY_SUITE_PROMPT_VERSION
           : validated.value.continuity
           ? PROMPT_VERSION
@@ -1731,6 +1942,7 @@ module.exports._internals = {
   buildGeminiRequest,
   buildJourneySuiteTextSpec,
   buildKnowledgeInstructions,
+  buildLongSuiteTextSpec,
   buildKnowledgePack: celesteBrain.buildKnowledgePack,
   deterministicSeed,
   extractCandidatePayload,
@@ -1744,6 +1956,8 @@ module.exports._internals = {
   validateGeneratedScene,
   validateGeneratedJourneySuite,
   validateGeneratedOutput,
+  validateLongSuiteAffirmations,
+  validateLongSuiteVisions,
   evaluateScene: celesteBrain.evaluateScene,
   validateInput,
   knowledgeVersion: CELESTE_KNOWLEDGE.version,

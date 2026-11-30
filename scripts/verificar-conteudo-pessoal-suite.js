@@ -1127,6 +1127,55 @@ const plainSystem = endpoint._internals
 assert.match(plainSystem, /avoid stock self-help phrases and cliches/i, 'cena sem suite: sem cliches');
 assert.match(plainSystem, /natural spoken language/i, 'cena sem suite: voz natural');
 
+// 1.0.3 (Task 11): the long suite only for whoever asks suiteFormat: 2 (the number) with the suite. Anything else is
+// today's request, and preserveVisualBriefs is not even read without it; with it, the list is checked at the door.
+const formatOf = (extra) => endpoint._internals.validateInput({ ...requestBody, ...extra });
+for (const extra of [
+  {},
+  { suiteFormat: 1 },
+  { suiteFormat: '2' },
+  { suiteFormat: 3 },
+  { suiteFormat: null },
+  { preserveVisualBriefs: 'nunca lido' },
+  { suiteFormat: '2', preserveVisualBriefs: [{ kind: 'nunca lido' }] },
+]) {
+  assert.deepStrictEqual(formatOf(extra), validated, `${JSON.stringify(extra)}: a entrada de hoje, sem campo novo`);
+}
+assert.strictEqual(formatOf({ suiteFormat: 2 }).value.suiteFormat, 2);
+assert.strictEqual(formatOf({ suiteFormat: 2, includeJourneySuite: undefined }).value.suiteFormat, undefined, 'sem suite, sem formato');
+const keptBriefs = [
+  ...local.visions.map((item) => ({ category: item.category, kind: 'vision', visualBrief: item.visualBrief })),
+  ...local.affirmations.map((item) => ({ category: item.category, kind: 'affirmation', visualBrief: item.visualBrief })),
+];
+assert.deepStrictEqual(formatOf({ suiteFormat: 2, preserveVisualBriefs: keptBriefs }).value.preserveVisualBriefs, keptBriefs);
+assert.strictEqual(formatOf({ suiteFormat: 2, preserveVisualBriefs: [] }).value.preserveVisualBriefs, undefined);
+for (const invalid of [
+  [{ ...keptBriefs[0], visualBrief: 'x'.repeat(421) }],
+  [{ ...keptBriefs[0], visualBrief: 'curta demais' }],
+  [keptBriefs[0], { ...keptBriefs[1], visualBrief: keptBriefs[0].visualBrief }],
+  [{ ...keptBriefs[0], key: 'vision:Love' }],
+  {},
+]) {
+  assert.deepStrictEqual(
+    formatOf({ suiteFormat: 2, preserveVisualBriefs: invalid }),
+    { error: 'preserve_visual_briefs_invalid', status: 400 },
+    `lista invalida: ${JSON.stringify(invalid).slice(0, 80)}`
+  );
+}
+// the format-2 calls carry the copy rules of api/_celeste-prompts.js as written (Task 2), never a rewrite
+const longInput = formatOf({ suiteFormat: 2, preserveVisualBriefs: keptBriefs }).value;
+const visionsSpec = endpoint._internals.buildLongSuiteTextSpec(longInput, 'visions');
+const affirmationsSpec = endpoint._internals.buildLongSuiteTextSpec(longInput, 'affirmations');
+for (const line of prompts.longSuiteVisionInstructions({ ...longInput, preserveVisualBriefs: keptBriefs.slice(0, 6) })) {
+  assert.ok(visionsSpec.system.includes(line), `visoes: regra de copy ausente: ${line.slice(0, 60)}`);
+}
+for (const line of prompts.longSuiteAffirmationInstructions(longInput)) {
+  assert.ok(affirmationsSpec.system.includes(line), `afirmacoes: regra de copy ausente: ${line.slice(0, 60)}`);
+}
+assert.deepStrictEqual(Object.keys(visionsSpec.schema.properties), ['visions']);
+assert.deepStrictEqual(Object.keys(affirmationsSpec.schema.properties), ['affirmations']);
+console.log('suite formato 2: ok (so com suiteFormat 2; entrada de hoje intacta; regras de copy da Tarefa 2)');
+
 const normalizedRemoteSuite = output.journeySuite;
 let sentBody;
 const fetchImpl = async (_url, options) => {

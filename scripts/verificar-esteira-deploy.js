@@ -738,6 +738,7 @@ test('smoke ao vivo da Cena-Ancora + suite 6+6: regras do servidor, cota pulada 
   });
   const check = (result) => validateLiveSceneSuite(result, validateGeneratedJourneySuite);
 
+  assert.strictEqual(suite.version, 'celeste-journey-suite-v1', 'a suite que o smoke recebe hoje tem o rotulo da 1.0.2');
   assert.deepStrictEqual(check(ok()), { skipped: false, provider: 'anthropic', model: 'claude-teste' });
   // 'scene' tem 32 unidades por pessoa e 64 por ator ao dia: a cota esgotada prova o guarda de gasto, nao um deploy
   // quebrado (o deploy imprime o aviso alto e segue, sem rollback)
@@ -773,6 +774,10 @@ test('smoke ao vivo da Cena-Ancora + suite 6+6: regras do servidor, cota pulada 
     ['cinco visoes', ok({ ...suite, visions: suite.visions.slice(0, 5) }), /regras do servidor/],
     ['aberturas repetidas', ok(repeated), /journey_repeated_openings/],
     ['visao sem o enquadramento de futuro', ok(noFrame), /regras do servidor/],
+    // 1.0.3: the smoke posts without suiteFormat, like the 1.0.2 app; anything but the v1 label would be refused by
+    // every 1.0.2 phone (and asked again at each opening), so it rolls the deploy back
+    ['formato 2 sem suiteFormat', ok({ ...suite, version: 'celeste-journey-suite-v2' }), /1\.0\.2/],
+    ['sem rotulo', ok({ ...suite, version: undefined }), /1\.0\.2/],
   ]) {
     assert.throws(() => check(result), pattern, label);
   }

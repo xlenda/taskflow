@@ -229,6 +229,99 @@ function isSuiteCall(body) {
   return Boolean(schema && schema.properties && schema.properties.visions);
 }
 
+// suiteFormat 2 (1.0.3): the suite is two calls, one asking only for visions and one only for affirmations
+function partOf(body) {
+  const properties = ((body.output_config && body.output_config.format.schema) || {}).properties || {};
+  if (properties.visions && properties.affirmations) return 'suite';
+  if (properties.visions) return 'visions';
+  if (properties.affirmations) return 'affirmations';
+  return 'scene';
+}
+
+function sha256(value) {
+  return require('node:crypto').createHash('sha256').update(value).digest('hex');
+}
+
+// A valid format-2 suite stand-in: six visions of an exact word count (no frame, six different openings) and six
+// affirmations of 120-300 characters; titles and image briefs from the frozen v2 suite.
+const LONG_OPENINGS = [
+  'Numa tarde de domingo, você caminha devagar pela calçada molhada ao lado de alguém que escuta de verdade.',
+  'O som da porta se fechando marca o fim de uma semana organizada, e você confere as escolhas que fez com tranquilidade.',
+  'Com as mãos ainda sujas de tinta, você termina o protótipo que vinha desenhando há semanas.',
+  'Depois da caminhada matinal, você sente o corpo aquecido e os pulmões cheios de ar fresco.',
+  'Alguém pergunta a sua opinião na reunião, e você responde com calma, sem pedir desculpas.',
+  'Sentada no banco da praça, você observa as folhas balançando e deixa o pensamento desacelerar.',
+];
+const LONG_PADDING = [
+  'Você percebe a respiração ficando mais lenta, profunda e confortável.',
+  'Cada movimento acontece sem pressa, com atenção generosa ao momento presente.',
+  'A luz atravessa a janela lateral e desenha listras douradas sobre o chão.',
+  'Você reconhece o próprio esforço silencioso e sente orgulho tranquilo do caminho percorrido.',
+  'Nada precisa ser perfeito para continuar valioso, e essa lembrança acalma o peito.',
+  'Uma brisa morna traz cheiro de terra molhada e lembranças carinhosas.',
+  'Você escolhe permanecer inteira nessa experiência, sem antecipar preocupações distantes.',
+  'Os detalhes pequenos ganham importância: a textura macia, o som distante, a temperatura agradável.',
+  'Existe espaço suficiente para descansar, aprender e recomeçar quantas vezes forem necessárias.',
+  'Você agradece mentalmente pela coragem cotidiana que trouxe você até aqui.',
+];
+const LONG_AFFIRMATIONS = [
+  'Eu me permito receber carinho sem pedir desculpas por precisar dele. Escolho conversas honestas e deixo que a parceria leve que desejo comece pelo jeito como me trato.',
+  'Reconheço o valor do meu trabalho e cuido dos meus recursos com calma. Cada escolha consciente me lembra que liberdade também se constrói em passos pequenos.',
+  'Meu jeito curioso de aprender fazendo tem lugar no mundo. Hoje dou atenção a uma tarefa que importa e respeito o tempo que ela pede de mim.',
+  'Cuido do meu corpo como cuido das pessoas importantes para mim. Descanso sem culpa e escolho um ritmo que eu consiga sustentar com carinho.',
+  'Quando o medo de começar aparece, respiro fundo e dou um passo pequeno mesmo assim. Minha coragem mora na constância, não na pressa.',
+  'Levo comigo a calma de quem sabe parar. Protejo meus momentos de silêncio e deixo que a vida tranquila que desejo comece aqui, no meu dia.',
+];
+
+function longStory(index, words) {
+  const out = LONG_OPENINGS[index].split(' ');
+  for (let step = 0; out.length < words; step += 1) out.push(...LONG_PADDING[(index + step) % LONG_PADDING.length].split(' '));
+  return `${out.slice(0, words).join(' ').replace(/[.,:;]+$/, '')}.`;
+}
+
+function validLongSuite() {
+  const base = validSuite();
+  return {
+    visions: base.visions.map((item, index) => ({
+      category: item.category,
+      title: item.title,
+      story: longStory(index, 260),
+      visualBrief: item.visualBrief,
+    })),
+    affirmations: base.affirmations.map((item, index) => ({
+      category: item.category,
+      text: LONG_AFFIRMATIONS[index],
+      visualBrief: item.visualBrief,
+    })),
+  };
+}
+
+function longSuiteBody(extra = {}) {
+  return { ...suiteBody(), suiteFormat: 2, ...extra };
+}
+
+function anthropicPartPayload(data) {
+  return {
+    stop_reason: 'end_turn',
+    content: [{ type: 'text', text: JSON.stringify(data) }],
+    usage: { input_tokens: 120, cache_creation_input_tokens: 300, output_tokens: 900 },
+  };
+}
+
+// answers each part of a format-2 request: the scene, the visions call and the affirmations call
+function longSuiteFetch(long, calls, overrides = {}) {
+  return async (url, options) => {
+    const body = JSON.parse(options.body);
+    const kind = partOf(body);
+    calls.push({ kind, body });
+    const count = calls.filter((call) => call.kind === kind).length;
+    if (overrides[kind]) return overrides[kind](count, body);
+    if (kind === 'visions') return response(200, anthropicPartPayload({ visions: long.visions }));
+    if (kind === 'affirmations') return response(200, anthropicPartPayload({ affirmations: long.affirmations }));
+    return response(200, anthropicScenePayload());
+  };
+}
+
 function hangUntilAborted(signal) {
   return new Promise((_resolve, reject) => {
     signal.addEventListener('abort', () => {
@@ -993,6 +1086,243 @@ test('Celeste text providers are bounded, structured, and fail over only when sa
       assert.strictEqual(sent.suite.effort, expectedSuiteEffort, `${label}: suite effort`);
       assert.strictEqual(sent.suite.model, sent.scene.model, `${label}: same model for both parts`);
     }
+  });
+
+  // 1.0.3, Review Focus 3: the 1.0.2 app refuses any suite but v1 (frame, <= 1.200) and asks again at every opening.
+  // Without suiteFormat: 2 the request is today's, byte for byte: the response and both prompts, hashed from the code
+  // before the long suite existed (master ec27a6d). Changed the old prompt on purpose? Re-hash it knowingly.
+  const GOLDEN_V1 = {
+    response: '34b4adf68d66e7590675feed200c0f96177d8faf3a24bd246163a4ee82a527e2',
+    sceneRequest: '3b6fedaf2f7270b1c5d62ee358c23a92159a92f8b2e0cce5b68e8e3236c1bb37',
+    suiteRequest: '57fb93800fde89005feaf23f6b8c96c2db378a6487ffb5327cdd6ff93dcf471e',
+  };
+  await t.test('without suiteFormat 2 the 1.0.2 contract is byte for byte today\'s (response and both prompts)', async () => {
+    for (const [label, extra] of [
+      ['no suiteFormat', {}],
+      ['suiteFormat 1', { suiteFormat: 1 }],
+      ['suiteFormat "2" (a string)', { suiteFormat: '2' }],
+      ['preserveVisualBriefs without suiteFormat', { preserveVisualBriefs: 'never read' }],
+    ]) {
+      configureSceneRoute();
+      const suite = validSuite();
+      const sent = {};
+      global.fetch = async (url, options) => {
+        const kind = partOf(JSON.parse(options.body));
+        sent[kind] = options.body;
+        return response(200, kind === 'suite' ? anthropicSuitePayload(suite) : anthropicScenePayload());
+      };
+      const res = await invokeScene({ ...suiteBody(), ...extra });
+      assert.strictEqual(res.statusCode, 200, `${label}: ${JSON.stringify(res.body)}`);
+      assert.deepStrictEqual(Object.keys(sent).sort(), ['scene', 'suite'], `${label}: one scene call and one 6+6 call`);
+      assert.strictEqual(res.body.journeySuite.version, 'celeste-journey-suite-v1', label);
+      assert.strictEqual(res.body.generation.promptVersion, 'celeste-journey-suite-v5', label);
+      assert.ok(
+        res.body.journeySuite.visions.every((item) => item.story.startsWith('Imagine uma possibilidade do seu futuro:') && item.story.length <= 1_200),
+        `${label}: every vision keeps the frame and the 1.200 ceiling`
+      );
+      assert.strictEqual(sha256(JSON.stringify(res.body)), GOLDEN_V1.response, `${label}: the response is today's`);
+      assert.strictEqual(sha256(sent.scene), GOLDEN_V1.sceneRequest, `${label}: the scene prompt is today's`);
+      assert.strictEqual(sha256(sent.suite), GOLDEN_V1.suiteRequest, `${label}: the 6+6 prompt is today's`);
+    }
+  });
+
+  await t.test('suiteFormat 2: scene, visions and affirmations in parallel (2 suite calls), label v2, no frame', async () => {
+    configureSceneRoute();
+    const long = validLongSuite();
+    const calls = [];
+    let allInFlight;
+    const barrier = new Promise((resolve) => { allInFlight = resolve; });
+    const answer = longSuiteFetch(long, calls);
+    global.fetch = async (url, options) => {
+      const pending = answer(url, options);
+      if (calls.length === 3) allInFlight();
+      // no answer leaves before the three calls are out: one after the other never gets past this line
+      await Promise.race([
+        barrier,
+        new Promise((_resolve, reject) => setTimeout(() => reject(new Error('calls_not_parallel')), 2_000)),
+      ]);
+      return pending;
+    };
+    const res = await invokeScene(longSuiteBody());
+    assert.strictEqual(res.statusCode, 200, JSON.stringify(res.body));
+    assert.deepStrictEqual(calls.map((call) => call.kind).sort(), ['affirmations', 'scene', 'visions']);
+    assert.strictEqual(calls.filter((call) => call.kind !== 'scene').length, 2, 'exactly 2 suite calls on the happy path');
+    assert.strictEqual(res.body.journeySuite.version, 'celeste-journey-suite-v2');
+    assert.strictEqual(res.body.generation.promptVersion, 'celeste-journey-suite-v6');
+    assert.strictEqual(res.body.generation.provider, 'anthropic');
+    const { visions, affirmations } = res.body.journeySuite;
+    assert.deepStrictEqual(visions.map((item) => item.key), JOURNEY_CATEGORIES.map((category) => `vision:${category}`));
+    assert.deepStrictEqual(affirmations.map((item) => item.key), JOURNEY_CATEGORIES.map((category) => `affirmation:${category}`));
+    assert.deepStrictEqual(visions.map((item) => item.story), long.visions.map((item) => item.story));
+    assert.deepStrictEqual(affirmations.map((item) => item.text), long.affirmations.map((item) => item.text));
+    assert.ok(visions.every((item) => item.story.length > 1_200), 'long visions pass the 1.200 ceiling of format 1');
+
+    const prompt = (kind) => calls.find((call) => call.kind === kind).body;
+    assert.strictEqual(prompt('visions').max_tokens, 12_288);
+    assert.strictEqual(prompt('affirmations').max_tokens, 6_036);
+    assert.strictEqual(prompt('scene').max_tokens, 6_036);
+    const visionSystem = prompt('visions').system[0].text;
+    const affirmationSystem = prompt('affirmations').system[0].text;
+    assert.match(visionSystem, /^You write the six possible-future visions/);
+    assert.match(affirmationSystem, /^You write the six affirmations/);
+    for (const rule of [/250 to 300 words/, /no fixed opening line/, /never a prediction/, /Scene hints for this person/, /Worthiness is her own value/]) {
+      assert.match(visionSystem, rule, `visions prompt: ${rule}`);
+    }
+    for (const rule of [/25 to 45 words/, /At most three of the six affirmations may begin with Eu or I/, /Worthiness is her own value/]) {
+      assert.match(affirmationSystem, rule, `affirmations prompt: ${rule}`);
+    }
+    for (const system of [visionSystem, affirmationSystem]) {
+      assert.doesNotMatch(system, /Imagine uma possibilidade|Imagine one possibility/, 'no frame in the format-2 prompts');
+      assert.doesNotMatch(system, /preserveVisualBriefs/, 'nothing about images to keep when none was sent');
+    }
+    assert.doesNotMatch(affirmationSystem, /Scene hints for this person/);
+    assert.strictEqual(JSON.parse(prompt('visions').messages[0].content[0].text).task, 'create_journey_visions');
+    assert.strictEqual(JSON.parse(prompt('affirmations').messages[0].content[0].text).task, 'create_journey_affirmations');
+  });
+
+  await t.test('suiteFormat 2 refuses short, framed and same-opening visions and affirmations outside 120-300', () => {
+    const { validateLongSuiteVisions, validateLongSuiteAffirmations } = sceneEndpoint._internals;
+    const input = sceneEndpoint._internals.validateInput(longSuiteBody()).value;
+    const long = validLongSuite();
+    const withVision = (index, story) => ({ visions: long.visions.map((item, at) => (at === index ? { ...item, story } : item)) });
+    const withAffirmation = (index, text) => ({ affirmations: long.affirmations.map((item, at) => (at === index ? { ...item, text } : item)) });
+    const refusedWith = (reason) => (error) => error.code === 'invalid_generation' && reason.test(error.reason || '');
+    const sized = (text, length) => {
+      let out = text;
+      while (out.length < length) out += ' com calma';
+      out = out.slice(0, length);
+      return out.endsWith(' ') ? `${out.slice(0, -1)}a` : out;
+    };
+
+    assert.strictEqual(validateLongSuiteVisions({ visions: long.visions }, input).length, 6);
+    assert.strictEqual(validateLongSuiteAffirmations({ affirmations: long.affirmations }, input).length, 6);
+    for (const words of [230, 330]) {
+      assert.doesNotThrow(() => validateLongSuiteVisions(withVision(2, longStory(2, words)), input), `${words} words are accepted`);
+    }
+    const short = longStory(2, 229);
+    assert.ok(short.length >= 1_300, 'the 229-word vision is refused for its words, not its characters');
+    assert.throws(() => validateLongSuiteVisions(withVision(2, short), input), refusedWith(/vision_words/), '229 words');
+    const tooLong = longStory(2, 331);
+    assert.ok(tooLong.length <= 2_400, 'the 331-word vision is refused for its words, not its characters');
+    assert.throws(() => validateLongSuiteVisions(withVision(2, tooLong), input), refusedWith(/vision_words/), '331 words');
+    assert.throws(
+      () => validateLongSuiteVisions(withVision(2, `${'imaginação '.repeat(240)}fim.`), input),
+      refusedWith(/story_length/),
+      'more than 2.400 characters'
+    );
+    assert.throws(
+      () => validateLongSuiteVisions(withVision(1, `Imagine uma possibilidade do seu futuro: ${longStory(1, 254)}`), input),
+      refusedWith(/vision_frame/),
+      'a vision that opens with the frame'
+    );
+    const sameOpening = `${long.visions[0].story.split(' ').slice(0, 3).join(' ')} ${long.visions[4].story.split(' ').slice(3).join(' ')}`;
+    assert.throws(
+      () => validateLongSuiteVisions(withVision(4, sameOpening), input),
+      refusedWith(/repeated_openings/),
+      'two visions with the same first three words'
+    );
+    const affirmation = LONG_AFFIRMATIONS[3];
+    for (const length of [120, 300]) {
+      assert.strictEqual(sized(affirmation, length).length, length);
+      assert.doesNotThrow(() => validateLongSuiteAffirmations(withAffirmation(3, sized(affirmation, length)), input), `${length} characters`);
+    }
+    for (const length of [119, 301]) {
+      assert.throws(
+        () => validateLongSuiteAffirmations(withAffirmation(3, sized(affirmation, length)), input),
+        refusedWith(/text_length/),
+        `an affirmation of ${length} characters`
+      );
+    }
+    assert.throws(
+      () => validateLongSuiteAffirmations(withAffirmation(5, `${LONG_AFFIRMATIONS[2].split(' ').slice(0, 3).join(' ')} ${LONG_AFFIRMATIONS[5].split(' ').slice(3).join(' ')}`), input),
+      refusedWith(/repeated_openings/),
+      'two affirmations with the same first three words'
+    );
+    assert.throws(
+      () => validateLongSuiteAffirmations(withAffirmation(0, sized('Eu vou conseguir tudo o que desejo no amor, com calma e com paciência todos os dias da minha vida', 160)), input),
+      refusedWith(/affirmation_rules/),
+      'a promise of a future outcome'
+    );
+    assert.throws(
+      () => validateLongSuiteVisions(withVision(0, `${longStory(0, 250)} Isso vai acontecer, garantido.`), input),
+      refusedWith(/unsafe_claim/),
+      'honesty: UNSAFE_OUTPUT still applies'
+    );
+  });
+
+  await t.test('preserveVisualBriefs: the brief she has an image for comes back intact, whatever the provider writes', async () => {
+    configureSceneRoute();
+    const long = validLongSuite();
+    const preserveVisualBriefs = [
+      ...long.visions.map((item) => ({ category: item.category, kind: 'vision', visualBrief: item.visualBrief })),
+      ...long.affirmations.map((item) => ({ category: item.category, kind: 'affirmation', visualBrief: item.visualBrief })),
+    ];
+    const rewritten = {
+      // the provider writes other briefs, one of them too short to pass on its own: neither reaches her
+      visions: long.visions.map((item, index) => ({ ...item, visualBrief: index === 0 ? 'x' : `${item.visualBrief} Golden hour instead.` })),
+      affirmations: long.affirmations.map((item) => ({ ...item, visualBrief: `${item.visualBrief} Seen from above.` })),
+    };
+    const calls = [];
+    global.fetch = longSuiteFetch(rewritten, calls);
+    const res = await invokeScene(longSuiteBody({ preserveVisualBriefs }));
+    assert.strictEqual(res.statusCode, 200, JSON.stringify(res.body));
+    assert.deepStrictEqual(res.body.journeySuite.visions.map((item) => item.visualBrief), long.visions.map((item) => item.visualBrief));
+    assert.deepStrictEqual(res.body.journeySuite.affirmations.map((item) => item.visualBrief), long.affirmations.map((item) => item.visualBrief));
+    const visionsCall = calls.find((call) => call.kind === 'visions').body;
+    const affirmationsCall = calls.find((call) => call.kind === 'affirmations').body;
+    assert.match(visionsCall.system[0].text, /fits the visualBrief given for its area in preserveVisualBriefs/);
+    assert.deepStrictEqual(
+      JSON.parse(visionsCall.messages[0].content[0].text).preserveVisualBriefs,
+      long.visions.map((item) => ({ category: item.category, visualBrief: item.visualBrief })),
+      'the visions call writes for the images that exist (sent as data, never as instructions)'
+    );
+    assert.strictEqual(JSON.parse(affirmationsCall.messages[0].content[0].text).preserveVisualBriefs, undefined);
+    assert.ok(!visionsCall.system[0].text.includes(long.visions[1].visualBrief), 'her briefs never enter the instructions');
+
+    // an invalid list is refused before any identity, quota or provider call
+    for (const invalid of [
+      'not a list',
+      [{ category: 'Love', kind: 'vision' }],
+      [{ category: 'Love', kind: 'image', visualBrief: long.visions[0].visualBrief }],
+      [{ category: 'Family', kind: 'vision', visualBrief: long.visions[0].visualBrief }],
+      [{ category: 'Love', kind: 'vision', visualBrief: 'short' }],
+      [{ category: 'Love', kind: 'vision', visualBrief: long.visions[0].visualBrief, extra: true }],
+      [preserveVisualBriefs[0], preserveVisualBriefs[0]],
+      [...preserveVisualBriefs, preserveVisualBriefs[0]],
+    ]) {
+      calls.length = 0;
+      const refused = await invokeScene(longSuiteBody({ preserveVisualBriefs: invalid }));
+      assert.strictEqual(refused.statusCode, 400, JSON.stringify(invalid).slice(0, 120));
+      assert.deepStrictEqual(refused.body, { error: 'preserve_visual_briefs_invalid' });
+      assert.strictEqual(calls.length, 0);
+    }
+  });
+
+  await t.test('suiteFormat 2 is all or nothing; a cut visions call is retried at 16,384', async () => {
+    configureSceneRoute();
+    process.env.CELESTE_TEXT_FALLBACK = 'none';
+    const long = validLongSuite();
+    let calls = [];
+    const longAffirmations = { affirmations: long.affirmations.map((item) => ({ ...item, text: `${item.text} `.repeat(3).trim() })) };
+    global.fetch = longSuiteFetch(long, calls, {
+      affirmations: () => response(200, anthropicPartPayload(longAffirmations)),
+    });
+    let res = await invokeScene(longSuiteBody());
+    assert.strictEqual(res.statusCode, 502, JSON.stringify(res.body));
+    assert.deepStrictEqual(res.body, { error: 'invalid_generation' }, 'no scene and no half suite');
+    assert.strictEqual(calls.filter((call) => call.kind === 'affirmations').length, 2, 'the refused part is repaired once');
+    assert.match(calls.filter((call) => call.kind === 'affirmations')[1].body.system[0].text, /QUALITY REPAIR FOR THIS RETRY[\s\S]*text_length/);
+
+    calls = [];
+    global.fetch = longSuiteFetch(long, calls, {
+      visions: (count, body) => (count === 1
+        ? response(200, { stop_reason: 'max_tokens', content: [], usage: { input_tokens: 10, output_tokens: body.max_tokens } })
+        : response(200, anthropicPartPayload({ visions: long.visions }))),
+    });
+    res = await invokeScene(longSuiteBody());
+    assert.strictEqual(res.statusCode, 200, JSON.stringify(res.body));
+    assert.deepStrictEqual(calls.filter((call) => call.kind === 'visions').map((call) => call.body.max_tokens), [12_288, 16_384]);
+    assert.deepStrictEqual(calls.filter((call) => call.kind === 'affirmations').map((call) => call.body.max_tokens), [6_036]);
   });
 
   // deploy #4 (production smoke, the deploy's own profile): the scene was refused twice per attempt because a receipt
