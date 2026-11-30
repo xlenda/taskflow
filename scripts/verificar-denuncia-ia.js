@@ -87,7 +87,7 @@ assert.ok(
   'a denuncia da cena nao pode anexar titulo ou afirmacao editaveis pela pessoa'
 );
 assert.ok(
-  journeySource.includes("const generatedStory = kind === 'vision' ? clean(entry.story, 1200) : ''") &&
+  journeySource.includes("const generatedStory = kind === 'vision' ? clean(entry.story, 2400) : ''") &&
     visionSource.includes('content={vision.generatedStory}') &&
     !visionSource.includes('content={`${vision.title}\\n${vision.story}`}'),
   'a denuncia da visao precisa usar a historia original gerada, nunca a edicao da pessoa'

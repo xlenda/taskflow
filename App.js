@@ -483,6 +483,17 @@ function NativeAlarmContentSync() {
     void prepareNeuralAlarm({ preparePersonal, state, desired, narratorId })
       .then((neuralAudio) => {
         if (latestDesiredRef.current !== signature) return null;
+        // The same item, same language, new words (the one-time suite upgrade): without the new Celeste voice her old
+        // sound stays instead of becoming the device speech; the next return to the app tries again.
+        if (
+          !neuralAudio.audioBase64Wav &&
+          savedSoundSource === 'neural_wav' &&
+          ritual.wakeAffirmationId === desired.id &&
+          ritual.wakeAffirmationLang === desired.lang
+        ) {
+          failedDesiredRef.current = signature;
+          return null;
+        }
         return replaceScheduledAffirmationAlarm({
           time: ritual.reminderTime,
           weekdays: ritual.weekdays,

@@ -32,6 +32,8 @@ const sourceObject = (value) =>
 
 const itemKey = (kind, category) => `${kind}:${category}`;
 
+const isDay = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+
 function normalizeItems(value, fallbackItems, kind) {
   const source = Array.isArray(value) ? value : [];
   const byCategory = new Map(
@@ -48,7 +50,7 @@ function normalizeItems(value, fallbackItems, kind) {
         key: itemKey(kind, category),
         category,
         title: clean(raw.title, 120) || fallback.title,
-        story: clean(raw.story, 1200) || fallback.story,
+        story: clean(raw.story, 2400) || fallback.story,
         visualBrief: clean(raw.visualBrief, 420) || fallback.visualBrief,
       };
     }
@@ -64,8 +66,11 @@ function normalizeItems(value, fallbackItems, kind) {
 function normalizePersonalJourneySuite(value, fallback) {
   const safeFallback = sourceObject(fallback);
   const source = sourceObject(value);
+  // 2 = the long, frameless AI texts (1.0.3); 1 = everything before them and every local suite
+  const contentFormat = source.source === 'remote' && source.contentFormat === 2 ? 2 : 1;
   return {
-    version: JOURNEY_SUITE_VERSION,
+    version: contentFormat === 2 ? 'celeste-journey-suite-v2' : JOURNEY_SUITE_VERSION,
+    contentFormat,
     source: source.source === 'remote' ? 'remote' : 'local',
     visions: normalizeItems(source.visions, safeFallback.visions || [], 'vision'),
     affirmations: normalizeItems(
@@ -106,6 +111,8 @@ function buildPersonalJourneySuites({ desire, profile, stored, originLang, categ
   return {
     originLang: sourceLang,
     localVersion,
+    // the day the one-time format-2 upgrade was asked: at most one request per day, whatever happened
+    ...(isDay(source.suiteUpgradeTriedOn) ? { suiteUpgradeTriedOn: source.suiteUpgradeTriedOn } : {}),
     // Local suites are deterministic fallbacks and are rebuilt when their
     // contract changes. Remote suites are paid personal content and must never
     // be discarded while repairing the alternate-language fallback.
@@ -147,12 +154,12 @@ function personalJourneyItemsForState(state, kind, requestedLang) {
 
   return (Array.isArray(source) ? source : []).map((entry) => {
     const key = itemKey(kind, entry.category);
-    const generatedStory = kind === 'vision' ? clean(entry.story, 1200) : '';
+    const generatedStory = kind === 'vision' ? clean(entry.story, 2400) : '';
     return {
       ...entry,
       ...(kind === 'vision' ? { generatedStory } : {}),
-      ...(kind === 'vision' && clean(storyEdits[key], 1200)
-        ? { story: clean(storyEdits[key], 1200), userEdited: true }
+      ...(kind === 'vision' && clean(storyEdits[key], 2400)
+        ? { story: clean(storyEdits[key], 2400), userEdited: true }
         : {}),
       key,
       id: `${anchor.id}:${key}`,
@@ -214,14 +221,102 @@ function validPersonalJourneyIds(state, kind) {
   return new Set(personalJourneyItemsForState(state, kind).map((item) => item.id));
 }
 
+// The old texts open with a fixed frame; the screens show them without it. Display only: the stored text stays.
+const FUTURE_FRAME = {
+  pt: /^\s*imagine\s+uma\s+possibilidade\s+do\s+seu\s+futuro\s*[:.,;—–-]?\s*/i,
+  en: /^\s*imagine\s+one\s+possibility\s+in\s+your\s+future\s*[:.,;—–-]?\s*/i,
+};
+
+function stripFutureFrame(story, lang) {
+  const text = typeof story === 'string' ? story.trim() : '';
+  const rest = text.replace(FUTURE_FRAME[lang === 'en' ? 'en' : 'pt'], '');
+  return rest === text ? text : rest.charAt(0).toLocaleUpperCase() + rest.slice(1);
+}
+
+// The one-time upgrade swaps only the words: key, category and visualBrief stay the current ones, so the ids, the
+// paid images (keyed on the brief) and her edits keep pointing at the same items.
+function mergeUpgradedSuite(current, upgraded) {
+  const base = sourceObject(current);
+  const next = sourceObject(upgraded);
+  const freshFor = (items, category) =>
+    sourceObject((Array.isArray(items) ? items : []).find((item) => item && item.category === category));
+  return {
+    ...base,
+    ...(next.contentFormat === 2 ? { version: 'celeste-journey-suite-v2', contentFormat: 2 } : {}),
+    visions: (base.visions || []).map((item) => {
+      const fresh = freshFor(next.visions, item.category);
+      return fresh.story ? { ...item, title: fresh.title || item.title, story: fresh.story } : item;
+    }),
+    affirmations: (base.affirmations || []).map((item) => {
+      const fresh = freshFor(next.affirmations, item.category);
+      return fresh.text ? { ...item, text: fresh.text } : item;
+    }),
+  };
+}
+
+// A paid (remote) suite written before format 2, in the app language, not yet asked today.
+function suiteUpgradeRequest(state, today) {
+  const anchor = anchorManifestationForState(state);
+  const lang = state && state.lang === 'en' ? 'en' : 'pt';
+  const suites = sourceObject(anchor && anchor.journeySuiteByLang);
+  const suite = sourceObject(suites[lang]);
+  if (!anchor || suite.source !== 'remote' || suite.contentFormat === 2 || suites.suiteUpgradeTriedOn === today) {
+    return null;
+  }
+  const briefs = (items, kind) =>
+    (Array.isArray(items) ? items : []).map((item) => ({ category: item.category, kind, visualBrief: item.visualBrief }));
+  return {
+    manifestationId: anchor.id,
+    lang,
+    desire: anchor.title,
+    category: anchor.category || 'Wealth',
+    preserveVisualBriefs: [...briefs(suite.visions, 'vision'), ...briefs(suite.affirmations, 'affirmation')],
+  };
+}
+
+function updateSuites(state, manifestationId, change) {
+  if (!state || !Array.isArray(state.manifestations)) return state;
+  return {
+    ...state,
+    manifestations: state.manifestations.map((item) =>
+      item && item.id === manifestationId
+        ? { ...item, journeySuiteByLang: change(sourceObject(item.journeySuiteByLang)) }
+        : item
+    ),
+  };
+}
+
+// One request, then nothing more that day: the day is saved BEFORE the request, so a failure, a closed app or five
+// openings wait for another day. Only a format-2 answer is merged (a provider without it answers v1: kept as is).
+// `update(change)` applies change(state) to the latest state; `generate(request)` asks the server.
+async function upgradeSuiteOnce({ state, today, update, generate }) {
+  const request = suiteUpgradeRequest(state, today);
+  if (!request) return false;
+  update((current) => updateSuites(current, request.manifestationId, (suites) => ({ ...suites, suiteUpgradeTriedOn: today })));
+  const remote = await generate(request);
+  const upgraded = remote && remote.journeySuite;
+  if (!upgraded || upgraded.contentFormat !== 2) return false;
+  update((current) => updateSuites(current, request.manifestationId, (suites) => {
+    const suite = sourceObject(suites[request.lang]);
+    return suite.source === 'remote' && suite.contentFormat !== 2
+      ? { ...suites, [request.lang]: mergeUpgradedSuite(suite, upgraded) }
+      : suites;
+  }));
+  return true;
+}
+
 module.exports = {
   JOURNEY_CATEGORIES,
   JOURNEY_SUITE_VERSION,
   anchorManifestationForState,
   buildPersonalJourneySuites,
   journeyVisualStatusKey,
+  mergeUpgradedSuite,
   normalizePersonalJourneySuite,
   personalJourneyItemsForState,
   personalVisionOptionsForState,
+  stripFutureFrame,
+  suiteUpgradeRequest,
+  upgradeSuiteOnce,
   validPersonalJourneyIds,
 };

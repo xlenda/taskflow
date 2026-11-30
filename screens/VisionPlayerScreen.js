@@ -723,7 +723,7 @@ function PersonalVisionPlayer({
               value={draftStory}
               onChangeText={setDraftStory}
               multiline
-              maxLength={1200}
+              maxLength={2400}
               autoFocus
               textAlignVertical="top"
               accessibilityLabel={t(S.editStory)}

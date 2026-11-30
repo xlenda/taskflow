@@ -30,6 +30,8 @@ import {
   normalizePersonalJourneySuite,
   personalJourneyItemsForState,
   personalVisionOptionsForState,
+  suiteUpgradeRequest,
+  upgradeSuiteOnce,
 } from '../utils/personalJourney';
 import {
   applyTranslatedManifestationVariant,
@@ -354,7 +356,7 @@ const sanitizeJourneyStoryEdits = (value) => {
         key.endsWith(':secondary') ||
         !JOURNEY_VISUAL_KEYS.has(key)
       ) return;
-      const safeStory = shortText(story, 1200);
+      const safeStory = shortText(story, 2400);
       if (safeStory) localized[key] = safeStory;
     });
     if (Object.keys(localized).length) output[lang] = localized;
@@ -1241,7 +1243,34 @@ export function AppProvider({ children }) {
     const anchor =
       state.manifestations.find((item) => item.id === state.anchorSceneId) ||
       state.manifestations.find((item) => item.origin === 'onboarding-anchor');
-    if (!anchor || anchor.journeySuiteByLang?.[state.lang]?.source === 'remote') return;
+    if (!anchor) return;
+    if (anchor.journeySuiteByLang?.[state.lang]?.source === 'remote') {
+      // 1.0.3: one-time upgrade of a paid suite written before format 2. One request with the briefs of her images;
+      // only the words change (ids, images, her edits and the Anchor Scene stay); a failure waits for another day.
+      const today = todayISO();
+      if (!suiteUpgradeRequest(state, today)) return;
+      journeySuiteUpgradeEpochRef.current = generationEpoch;
+      void upgradeSuiteOnce({
+        state,
+        today,
+        update: (change) => {
+          if (!mountedRef.current || generationEpoch !== generationEpochRef.current) return;
+          setState((current) => (current && generationEpoch === generationEpochRef.current ? change(current) : current));
+        },
+        generate: async (request) => {
+          if (await automaticTextsPaused()) return null;
+          return generatePersonalizedScene({
+            desire: request.desire,
+            category: request.category,
+            lang: request.lang,
+            profile: state.profile,
+            includeJourneySuite: true,
+            preserveVisualBriefs: request.preserveVisualBriefs,
+          });
+        },
+      }).catch(pauseAutomaticTextsAfterRefusal);
+      return;
+    }
 
     journeySuiteUpgradeEpochRef.current = generationEpoch;
     const profileFingerprint = JSON.stringify(state.profile || {});
@@ -2635,7 +2664,7 @@ export function AppProvider({ children }) {
     const id = shortText(manifestationId, 120);
     const journeyKey = shortText(rawJourneyKey, 80);
     const lang = rawLang === 'en' ? 'en' : 'pt';
-    const story = shortText(value, 1200);
+    const story = shortText(value, 2400);
     const saved = stateRef.current?.manifestations?.find((item) => item.id === id);
     if (
       !saved ||

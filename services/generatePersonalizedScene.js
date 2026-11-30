@@ -9,6 +9,13 @@ import {
 export const API_TIMEOUT_MS = 480000;
 const PROD_API_URL = 'https://celeste-jet-two.vercel.app';
 export const JOURNEY_SUITE_VERSION = 'celeste-journey-suite-v1';
+// 1.0.3: every suite request asks the long, frameless format; the server answers v2 or (a provider without it) v1.
+export const SUITE_FORMAT = 2;
+const JOURNEY_SUITE_VERSION_V2 = 'celeste-journey-suite-v2';
+const SUITE_TEXT_LIMITS = {
+  1: { story: [80, 1_200], text: [20, 500] },
+  2: { story: [1_300, 2_400], text: [120, 300] },
+};
 export const JOURNEY_CATEGORIES = Object.freeze([
   'Love',
   'Wealth',
@@ -444,11 +451,14 @@ function requiredJourneyText(value, min, max, field) {
   return text;
 }
 
+// v1: the future frame and today's limits; v2: the long texts and no frame. Each answer is checked by its own label.
 export function validatePersonalContentSuitePayload(value, lang = 'pt') {
   const raw = value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+  const contentFormat = raw && raw.version === JOURNEY_SUITE_VERSION_V2 ? 2 : 1;
+  const limits = SUITE_TEXT_LIMITS[contentFormat];
   if (
     !raw ||
-    raw.version !== JOURNEY_SUITE_VERSION ||
+    (contentFormat === 1 && raw.version !== JOURNEY_SUITE_VERSION) ||
     !Array.isArray(raw.visions) ||
     !Array.isArray(raw.affirmations) ||
     raw.visions.length !== JOURNEY_CATEGORIES.length ||
@@ -457,7 +467,7 @@ export function validatePersonalContentSuitePayload(value, lang = 'pt') {
     throw new Error('invalid_journey_suite');
   }
 
-  const expectedPrefix = comparisonText(
+  const frame = comparisonText(
     lang === 'en'
       ? 'Imagine one possibility in your future:'
       : 'Imagine uma possibilidade do seu futuro:'
@@ -473,9 +483,10 @@ export function validatePersonalContentSuitePayload(value, lang = 'pt') {
   const visions = raw.visions.map((item, index) => {
     const category = validateCategory(item, index);
     const title = requiredJourneyText(item.title, 5, 120, 'title');
-    const story = requiredJourneyText(item.story, 80, 1_200, 'story');
+    const story = requiredJourneyText(item.story, ...limits.story, 'story');
     const visualBrief = requiredJourneyText(item.visualBrief, 24, 420, 'visual_brief');
-    if (!comparisonText(story).startsWith(expectedPrefix)) {
+    const framed = comparisonText(story);
+    if (contentFormat === 1 ? !framed.startsWith(frame) : framed.includes(frame)) {
       throw new Error('invalid_journey_suite_future_frame');
     }
     return {
@@ -495,7 +506,7 @@ export function validatePersonalContentSuitePayload(value, lang = 'pt') {
     : /\b(eu\s+vou|vou\s+(?:ser|ter|conseguir|alcan[c\u00e7]ar)|serei|terei|estarei|conseguirei|alcan[c\u00e7]arei)\b/i;
   const affirmations = raw.affirmations.map((item, index) => {
     const category = validateCategory(item, index);
-    const text = requiredJourneyText(item.text, 20, 500, 'affirmation');
+    const text = requiredJourneyText(item.text, ...limits.text, 'affirmation');
     const visualBrief = requiredJourneyText(item.visualBrief, 24, 420, 'visual_brief');
     if (!firstPerson.test(text) || futurePromise.test(text)) {
       throw new Error('invalid_journey_suite_present_affirmation');
@@ -520,7 +531,7 @@ export function validatePersonalContentSuitePayload(value, lang = 'pt') {
   requireUnique(affirmations, 'text');
   requireUnique(affirmations, 'visualBrief');
   requireUnique([...visions, ...affirmations], 'visualBrief');
-  return { version: JOURNEY_SUITE_VERSION, visions, affirmations };
+  return { version: raw.version, contentFormat, visions, affirmations };
 }
 
 function validateScene(payload, includeJourneySuite = false, lang = 'pt') {
@@ -599,6 +610,7 @@ export async function generatePersonalizedScene({
   profile,
   continuity,
   includeJourneySuite = false,
+  preserveVisualBriefs,
   fetchImpl,
 }) {
   const title = cleanText(desire, 240);
@@ -631,7 +643,11 @@ export async function generatePersonalizedScene({
       cloudConsent,
       cloudConsentVersion: CLOUD_CONSENT_VERSION,
       adultConfirmed,
-      ...(includeJourneySuite === true ? { includeJourneySuite: true } : {}),
+      ...(includeJourneySuite === true ? { includeJourneySuite: true, suiteFormat: SUITE_FORMAT } : {}),
+      // the one-time upgrade: the briefs of the images she already has, so the new texts fit them
+      ...(includeJourneySuite === true && Array.isArray(preserveVisualBriefs) && preserveVisualBriefs.length
+        ? { preserveVisualBriefs }
+        : {}),
       ...(safeContinuity ? { continuity: safeContinuity } : {}),
     });
     const authorization = await paidApiHeaders(fetchImpl, payload);

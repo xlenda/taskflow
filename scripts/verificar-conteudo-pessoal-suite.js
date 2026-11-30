@@ -1176,6 +1176,167 @@ assert.deepStrictEqual(Object.keys(visionsSpec.schema.properties), ['visions']);
 assert.deepStrictEqual(Object.keys(affirmationsSpec.schema.properties), ['affirmations']);
 console.log('suite formato 2: ok (so com suiteFormat 2; entrada de hoje intacta; regras de copy da Tarefa 2)');
 
+// 1.0.3 (Task 12): the app asks format 2 in every suite request, accepts v1 and v2 each by its own rules, and upgrades
+// an old paid suite once, keeping the image briefs, the ids, her edits and the Anchor Scene.
+const longBase = createPersonalContentSuite({ desire: requestBody.desire, profile, lang: 'pt', category: 'Love' });
+const v2Payload = {
+  version: 'celeste-journey-suite-v2',
+  visions: longBase.visions.map((item, index) => {
+    const parts = [];
+    while (parts.join(' ').length < 1_300) parts.push(longBase.visions[(index + parts.length) % 6].story);
+    return {
+      key: item.key,
+      category: item.category,
+      title: item.title,
+      story: parts.join(' '),
+      visualBrief: `${item.visualBrief} Nova luz de fim de tarde.`,
+    };
+  }),
+  affirmations: longBase.affirmations.map((item, index) => ({
+    key: item.key,
+    category: item.category,
+    text: `${item.text} ${longBase.affirmations[(index + 1) % 6].text}`,
+    visualBrief: `${item.visualBrief} Nova luz de fim de tarde.`,
+  })),
+};
+assert.ok(v2Payload.visions.every((item) => item.story.length >= 1_300 && item.story.length <= 2_400), 'fixture: visoes v2');
+assert.ok(v2Payload.affirmations.every((item) => item.text.length >= 120 && item.text.length <= 300), 'fixture: afirmacoes v2');
+assert.strictEqual(sceneService.SUITE_FORMAT, 2, 'o app pede o formato 2');
+const appV2 = sceneService.validatePersonalContentSuitePayload(v2Payload, 'pt');
+assert.strictEqual(appV2.contentFormat, 2, 'payload v2 valido passa como formato 2');
+assert.deepStrictEqual(appV2.visions.map((item) => item.story), v2Payload.visions.map((item) => item.story));
+const appV1 = sceneService.validatePersonalContentSuitePayload(local, 'pt');
+assert.strictEqual(appV1.contentFormat, 1, 'payload v1 valido continua passando');
+const withVision = (payload, index, story) => ({
+  ...payload,
+  visions: payload.visions.map((item, position) => (position === index ? { ...item, story } : item)),
+});
+const padTo = (text, length) => `${text} ${'a'.repeat(length)}`.slice(0, length);
+const afterFrameOf = (story) => story.replace(/^Imagine uma possibilidade do seu futuro:\s*/, '');
+assert.throws(
+  () => sceneService.validatePersonalContentSuitePayload(
+    withVision(v2Payload, 2, `Imagine uma possibilidade do seu futuro: ${v2Payload.visions[2].story}`.slice(0, 2_400)),
+    'pt'
+  ),
+  /invalid_journey_suite_future_frame/,
+  'v2 com moldura e recusado'
+);
+assert.throws(
+  () => sceneService.validatePersonalContentSuitePayload(withVision(v2Payload, 2, padTo(v2Payload.visions[2].story, 2_401)), 'pt'),
+  /invalid_journey_suite_story/,
+  'visao v2 de 2.401 e recusada'
+);
+assert.strictEqual(
+  sceneService.validatePersonalContentSuitePayload(withVision(v2Payload, 2, padTo(v2Payload.visions[2].story, 2_400)), 'pt')
+    .visions[2].story.length,
+  2_400,
+  'visao v2 de 2.400 passa inteira'
+);
+assert.throws(
+  () => sceneService.validatePersonalContentSuitePayload(withVision(v2Payload, 0, v2Payload.visions[0].story.slice(0, 1_299)), 'pt'),
+  /invalid_journey_suite_story/,
+  'visao v2 curta demais e recusada'
+);
+assert.throws(
+  () => sceneService.validatePersonalContentSuitePayload({
+    ...v2Payload,
+    affirmations: v2Payload.affirmations.map((item, index) => (index === 1 ? { ...item, text: padTo(item.text, 301) } : item)),
+  }, 'pt'),
+  /invalid_journey_suite_affirmation/,
+  'afirmacao v2 acima de 300 e recusada'
+);
+assert.throws(
+  () => sceneService.validatePersonalContentSuitePayload(withVision(local, 0, padTo(local.visions[0].story, 1_201)), 'pt'),
+  /invalid_journey_suite_story/,
+  'v1 continua com o teto de 1.200'
+);
+assert.throws(
+  () => sceneService.validatePersonalContentSuitePayload(withVision(local, 0, afterFrameOf(local.visions[0].story)), 'pt'),
+  /invalid_journey_suite_future_frame/,
+  'v1 continua exigindo a moldura'
+);
+
+const remoteV1Suite = personalJourney.normalizePersonalJourneySuite({ ...appV1, source: 'remote' }, local);
+assert.strictEqual(remoteV1Suite.contentFormat, 1, 'suite remota antiga guardada como formato 1');
+const mergedSuite = personalJourney.mergeUpgradedSuite(remoteV1Suite, appV2);
+assert.strictEqual(mergedSuite.contentFormat, 2);
+const slotsOf = (items) => items.map(({ key, category, visualBrief }) => ({ key, category, visualBrief }));
+assert.deepStrictEqual(slotsOf(mergedSuite.visions), slotsOf(remoteV1Suite.visions), 'visoes: visualBrief, key e category de hoje');
+assert.deepStrictEqual(
+  slotsOf(mergedSuite.affirmations),
+  slotsOf(remoteV1Suite.affirmations),
+  'afirmacoes: visualBrief, key e category de hoje'
+);
+assert.deepStrictEqual(mergedSuite.visions.map((item) => item.story), appV2.visions.map((item) => item.story), 'seis visoes novas');
+assert.deepStrictEqual(mergedSuite.visions.map((item) => item.title), appV2.visions.map((item) => item.title));
+assert.deepStrictEqual(
+  mergedSuite.affirmations.map((item) => item.text),
+  appV2.affirmations.map((item) => item.text),
+  'seis afirmacoes novas'
+);
+
+assert.strictEqual(
+  personalJourney.stripFutureFrame('Imagine uma possibilidade do seu futuro: a mensagem chega no meio da tarde.', 'pt'),
+  'A mensagem chega no meio da tarde.'
+);
+assert.strictEqual(
+  personalJourney.stripFutureFrame('Imagine one possibility in your future: on the way home, you notice it.', 'en'),
+  'On the way home, you notice it.'
+);
+assert.strictEqual(personalJourney.stripFutureFrame(appV2.visions[0].story, 'pt'), appV2.visions[0].story, 'texto novo fica igual');
+
+// the long texts survive the load and the screens (2.400); the Anchor Scene keeps its 1.200 cut
+const herLongEdit = padTo('Eu reescrevi esta visao do meu jeito.', 2_400);
+const loadedAfterUpgrade = personalJourney.buildPersonalJourneySuites({
+  desire: requestBody.desire,
+  profile,
+  originLang: 'pt',
+  category: 'Love',
+  stored: { originLang: 'pt', localVersion: 2, pt: mergedSuite },
+});
+assert.strictEqual(loadedAfterUpgrade.pt.contentFormat, 2, 'formato 2 sobrevive ao carregamento');
+const upgradedFixture = {
+  ...stateFixture,
+  manifestations: [{
+    ...stateFixture.manifestations[0],
+    story: padTo('A Cena-Ancora dela.', 1_500),
+    journeySuiteByLang: loadedAfterUpgrade,
+    journeyStoryEditsByLang: { pt: { 'vision:Love': herLongEdit } },
+  }],
+};
+const shownVisions = personalJourney.personalJourneyItemsForState(upgradedFixture, 'vision', 'pt');
+assert.strictEqual(shownVisions[1].story, appV2.visions[1].story, 'visao longa aparece inteira');
+assert.strictEqual(shownVisions[0].story, herLongEdit, 'a edicao dela (2.400) continua aparecendo');
+assert.strictEqual(shownVisions[0].userEdited, true);
+assert.strictEqual(shownVisions[0].generatedStory, appV2.visions[0].story);
+assert.strictEqual(
+  personalJourney.personalVisionOptionsForState(upgradedFixture, 'pt').at(-1).story.length,
+  1_200,
+  'o corte da Cena-Ancora nao muda'
+);
+const appContextSource = fs.readFileSync(path.join(__dirname, '..', 'context', 'AppContext.js'), 'utf8').replace(/\r\n/g, '\n');
+assert.match(appContextSource, /const safeStory = shortText\(story, 2400\);/, 'edicao guardada: teto de 2.400');
+assert.match(appContextSource, /const story = shortText\(value, 2400\);/, 'edicao salva: teto de 2.400');
+assert.match(
+  fs.readFileSync(path.join(__dirname, '..', 'screens', 'VisionPlayerScreen.js'), 'utf8'),
+  /maxLength=\{2400\}/,
+  'caixa de edicao: teto de 2.400'
+);
+// the provider wires the one-time upgrade through the tested helper, with the suite and her briefs, and never the alarm
+const upgradeStart = appContextSource.indexOf('// 1.0.3: one-time upgrade');
+const upgradeEffect = appContextSource.slice(
+  upgradeStart,
+  appContextSource.indexOf('.catch(pauseAutomaticTextsAfterRefusal);', upgradeStart)
+);
+assert.ok(
+  upgradeEffect.includes('upgradeSuiteOnce({') &&
+    upgradeEffect.includes('includeJourneySuite: true') &&
+    upgradeEffect.includes('preserveVisualBriefs: request.preserveVisualBriefs') &&
+    !/cancelAffirmationAlarm|morningRitual/.test(upgradeEffect),
+  'o provider liga a atualizacao unica pelo helper testado, sem tocar no alarme'
+);
+console.log('formato 2 no app: ok (v1 e v2 validos, moldura e 2.401 recusados, briefs e ids mantidos, edicao e corte da Cena-Ancora)');
+
 const normalizedRemoteSuite = output.journeySuite;
 let sentBody;
 const fetchImpl = async (_url, options) => {
@@ -1235,6 +1396,186 @@ const fetchImpl = async (_url, options) => {
   });
   assert.ok(legacyRemote.scene);
   assert.strictEqual(legacyRemote.journeySuite, undefined);
+
+  // Task 12: every suite request asks format 2 (the number); the briefs travel only with the suite; a v1 answer (a
+  // provider without format 2) is accepted by today's rules.
+  assert.strictEqual(sentBody.suiteFormat, 2, 'pedido de suite sem suiteFormat 2');
+  assert.strictEqual(sentBody.preserveVisualBriefs, undefined, 'sem lista, nenhum campo de lista');
+  assert.strictEqual(remote.journeySuite.contentFormat, 1, 'resposta v1 aceita com as regras de hoje');
+  let upgradeBody;
+  const upgradeAnswer = await sceneService.generatePersonalizedScene({
+    desire: requestBody.desire,
+    category: 'Love',
+    lang: 'pt',
+    profile,
+    includeJourneySuite: true,
+    preserveVisualBriefs: keptBriefs,
+    fetchImpl: async (_url, options) => {
+      upgradeBody = JSON.parse(options.body);
+      return { ok: true, status: 200, json: async () => ({ scene: output.scene, journeySuite: v2Payload, generation: {} }) };
+    },
+  });
+  assert.strictEqual(upgradeBody.suiteFormat, 2);
+  assert.deepStrictEqual(upgradeBody.preserveVisualBriefs, keptBriefs, 'os briefs dela vao como estao');
+  assert.strictEqual(upgradeAnswer.journeySuite.contentFormat, 2);
+  await sceneService.generatePersonalizedScene({
+    desire: requestBody.desire,
+    category: 'Love',
+    lang: 'pt',
+    profile,
+    preserveVisualBriefs: keptBriefs,
+    fetchImpl: async (_url, options) => {
+      const body = JSON.parse(options.body);
+      assert.ok(!('suiteFormat' in body) && !('preserveVisualBriefs' in body), 'cena sem suite: pedido de hoje');
+      return { ok: true, status: 200, json: async () => ({ scene: output.scene, generation: {} }) };
+    },
+  });
+
+  // The one-time upgrade, opening after opening: every opening reloads what was saved (the same normalization the
+  // provider runs) and renders three times while the request is in flight.
+  const today = '2026-11-30';
+  const yesterday = '2026-11-29';
+  const loadSaved = (saved) => {
+    const parsed = JSON.parse(JSON.stringify(saved));
+    return {
+      ...parsed,
+      manifestations: parsed.manifestations.map((item) => ({
+        ...item,
+        journeySuiteByLang: personalJourney.buildPersonalJourneySuites({
+          desire: item.title,
+          profile,
+          stored: item.journeySuiteByLang,
+          originLang: 'pt',
+          category: item.category,
+        }),
+      })),
+    };
+  };
+  const openApp = async (saved, generate, day = today) => {
+    let current = loadSaved(saved);
+    const renders = [];
+    for (let render = 0; render < 3; render += 1) {
+      renders.push(
+        personalJourney.upgradeSuiteOnce({
+          state: current,
+          today: day,
+          update: (change) => {
+            current = change(current);
+          },
+          generate,
+        }).catch(() => false)
+      );
+    }
+    await Promise.all(renders);
+    return current;
+  };
+  const allVisuals = Object.fromEntries(
+    JOURNEY_CATEGORIES.flatMap((category) => [
+      [`vision:${category}`, { cacheKey: `visual-vision-${category.toLowerCase()}-123456` }],
+      [`affirmation:${category}`, { cacheKey: `visual-affirmation-${category.toLowerCase()}-123456` }],
+    ])
+  );
+  const herEdit = 'Eu escrevi esta visao com as minhas palavras e ela continua minha.';
+  const oldPaid = {
+    lang: 'pt',
+    anchorSceneId: 'm-anchor',
+    profile,
+    manifestations: [{
+      id: 'm-anchor',
+      origin: 'onboarding-anchor',
+      title: requestBody.desire,
+      category: 'Love',
+      lang: 'pt',
+      story: 'A Cena-Ancora que ela ja conhece.',
+      affirmation: 'Eu sigo com presenca.',
+      visual: { cacheKey: 'visual-anchor-scene-123456' },
+      journeySuiteByLang: { originLang: 'pt', localVersion: 2, pt: remoteV1Suite, suiteUpgradeTriedOn: yesterday },
+      journeyVisuals: allVisuals,
+      journeyStoryEditsByLang: { pt: { 'vision:Love': herEdit } },
+    }],
+  };
+  const textsOf = (saved) => {
+    const suite = loadSaved(saved).manifestations[0].journeySuiteByLang.pt;
+    return [...suite.visions.map((item) => item.story), ...suite.affirmations.map((item) => item.text)];
+  };
+
+  let failedCalls = 0;
+  const failing = async () => {
+    failedCalls += 1;
+    throw new Error('scene_api_502');
+  };
+  let saved = oldPaid;
+  for (let opening = 0; opening < 5; opening += 1) saved = await openApp(saved, failing);
+  assert.strictEqual(failedCalls, 1, `falhou ontem: hoje um pedido so em 5 aberturas (foram ${failedCalls})`);
+  assert.strictEqual(loadSaved(saved).manifestations[0].journeySuiteByLang.pt.contentFormat, 1, 'falha: fica como esta');
+  assert.deepStrictEqual(textsOf(saved), textsOf(oldPaid), 'falha: os textos de hoje continuam');
+  saved = await openApp(saved, failing, '2026-12-01');
+  assert.strictEqual(failedCalls, 2, 'outro dia: uma nova tentativa');
+
+  const v1Calls = [];
+  saved = await openApp(oldPaid, async (request) => {
+    v1Calls.push(request);
+    return { scene: output.scene, journeySuite: appV1 };
+  });
+  saved = await openApp(saved, async (request) => {
+    v1Calls.push(request);
+    return { scene: output.scene, journeySuite: appV1 };
+  });
+  assert.strictEqual(v1Calls.length, 1, 'resposta v1: sem laco de pedidos');
+  assert.deepStrictEqual(textsOf(saved), textsOf(oldPaid), 'resposta v1: nada trocado');
+
+  const upgradeCalls = [];
+  const succeeding = async (request) => {
+    upgradeCalls.push(request);
+    return {
+      scene: { ...output.scene, story: 'UMA CENA NOVA QUE O APP IGNORA' },
+      journeySuite: appV2,
+    };
+  };
+  saved = await openApp(oldPaid, succeeding);
+  saved = await openApp(saved, succeeding);
+  assert.strictEqual(upgradeCalls.length, 1, 'atualizou: nenhum pedido a mais');
+  assert.deepStrictEqual(
+    upgradeCalls[0].preserveVisualBriefs,
+    [
+      ...remoteV1Suite.visions.map((item) => ({ category: item.category, kind: 'vision', visualBrief: item.visualBrief })),
+      ...remoteV1Suite.affirmations.map((item) => ({ category: item.category, kind: 'affirmation', visualBrief: item.visualBrief })),
+    ],
+    'o pedido leva os 12 briefs de hoje'
+  );
+  assert.deepStrictEqual(
+    [upgradeCalls[0].manifestationId, upgradeCalls[0].lang, upgradeCalls[0].category],
+    ['m-anchor', 'pt', 'Love']
+  );
+  const before = loadSaved(oldPaid).manifestations[0];
+  const after = loadSaved(saved).manifestations[0];
+  const { journeySuiteByLang: _beforeSuites, ...beforeRest } = before;
+  const { journeySuiteByLang: afterSuites, ...afterRest } = after;
+  assert.deepStrictEqual(afterRest, beforeRest, 'Cena-Ancora, imagens (journeyVisuals) e edicoes dela intocadas');
+  assert.strictEqual(afterSuites.pt.contentFormat, 2);
+  assert.deepStrictEqual(slotsOf(afterSuites.pt.visions), slotsOf(remoteV1Suite.visions), 'atualizou: briefs e ids de hoje');
+  assert.deepStrictEqual(slotsOf(afterSuites.pt.affirmations), slotsOf(remoteV1Suite.affirmations));
+  assert.deepStrictEqual(textsOf(saved), [
+    ...appV2.visions.map((item) => item.story),
+    ...appV2.affirmations.map((item) => item.text),
+  ], 'atualizou: os 12 textos novos');
+  const upgradedVisions = personalJourney.personalJourneyItemsForState(loadSaved(saved), 'vision', 'pt');
+  assert.strictEqual(upgradedVisions[0].story, herEdit, 'a edicao dela continua aparecendo depois da atualizacao');
+  assert.strictEqual(upgradedVisions[1].story, appV2.visions[1].story);
+  assert.strictEqual(upgradedVisions[0].visualKey, allVisuals['vision:Love'].cacheKey, 'a imagem paga continua a mesma');
+  // a local suite (no AI) or a format-2 suite never asks
+  const neverCalls = [];
+  const never = async (request) => {
+    neverCalls.push(request);
+    return null;
+  };
+  await openApp(saved, never);
+  await openApp({
+    ...oldPaid,
+    manifestations: [{ ...oldPaid.manifestations[0], journeySuiteByLang: { originLang: 'pt', localVersion: 2 } }],
+  }, never);
+  assert.strictEqual(neverCalls.length, 0, 'suite local ou ja no formato 2: nenhum pedido');
+  console.log('atualizacao unica: ok (5 aberturas no mesmo dia = 1 pedido, v1 sem laco, briefs, imagens e edicao intactos)');
 
   // The real handler: a suite whose affirmations open alike is refused and the one retry carries the targeted
   // repair; the second answer (all openings different) is served.

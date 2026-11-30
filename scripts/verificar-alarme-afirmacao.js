@@ -587,11 +587,17 @@ async function main() {
     appSource.indexOf('function NativeAlarmContentSync()'),
     appSource.indexOf('\nfunction WakeReminderSync()')
   );
-  // Restaurar e trocar: `neuralAudio` só declarado e repassado como WAV (nenhuma guarda que desista sem voz).
+  // Restaurar e trocar: `neuralAudio` só declarado e repassado como WAV. A única guarda sem voz é a do MESMO item
+  // com a voz da Celeste já agendada (Tarefa 12: o som antigo fica); item novo sem voz agenda com a fala do aparelho.
+  const sameItemGuards = contentSync.match(/!neuralAudio\.audioBase64Wav &&[^)]*\)/g) || [];
   assert.ok(
     prepareNeural.includes('alarmVoiceOrDeviceSpeech(') &&
       !prepareNeural.includes('ok: false') &&
-      (contentSync.match(/\bneuralAudio\b/g) || []).length === 4 &&
+      (contentSync.match(/\bneuralAudio\b/g) || []).length === 5 &&
+      sameItemGuards.length === 1 &&
+      sameItemGuards[0].includes("savedSoundSource === 'neural_wav'") &&
+      sameItemGuards[0].includes('ritual.wakeAffirmationId === desired.id') &&
+      sameItemGuards[0].includes('ritual.wakeAffirmationLang === desired.lang') &&
       (contentSync.match(/audioBase64Wav: neuralAudio\.audioBase64Wav/g) || []).length === 2,
     'sincronia do alarme desiste quando a voz da nuvem falha (precisa agendar com a fala do aparelho)'
   );
@@ -682,6 +688,139 @@ async function main() {
         patch.alarmSyncError === false
     ) && !syncPatches.some((patch) => patch.alarmSyncError === true),
     `sincronia precisa guardar a fala do aparelho em vez de marcar erro (patches: ${JSON.stringify(syncPatches)})`
+  );
+
+  // 1.0.3 (Tarefa 12): a atualização única da suíte troca as palavras do MESMO item que o alarme toca. A sincronia
+  // prepara o som novo e só então substitui; sem a voz nova da Celeste o som antigo fica (nada de trocar a voz dela
+  // pela fala do aparelho). Nunca um cancelAffirmationAlarm, e o alarme continua ligado.
+  async function upgradeSync(voiceOk) {
+    const ops = [];
+    const native = {
+      async getCapability() {
+        return {
+          supported: true,
+          authorization: 'authorized',
+          apiVersion: '2',
+          scheduledAlarmIds: [service.DEFAULT_AFFIRMATION_ALARM_ID],
+        };
+      },
+      async requestAuthorization() {
+        return { authorization: 'authorized' };
+      },
+      async schedule(payload) {
+        ops.push(payload.audioBase64Wav ? 'schedule:wav' : 'schedule:speech');
+        return { ok: true, alarmId: payload.alarmId, soundSource: payload.audioBase64Wav ? 'neural_wav' : 'local_speech' };
+      },
+      async cancel(payload) {
+        ops.push('cancel');
+        return { ok: true, alarmId: payload.alarmId };
+      },
+      async test(payload) {
+        ops.push('test');
+        return { ok: true, alarmId: payload.alarmId, soundSource: 'local_speech' };
+      },
+    };
+    const alarm = service.createSerializedAlarmController(
+      service.createAffirmationAlarmAdapter({ platform: { OS: 'ios', Version: '26.0' }, getNativeModule: () => native })
+    );
+    const upgradeHooks = [];
+    const upgradeEffects = [];
+    let cursor = 0;
+    const react = {
+      useRef(initial) {
+        const index = cursor++;
+        upgradeHooks[index] = upgradeHooks[index] || { current: initial };
+        return upgradeHooks[index];
+      },
+      useState(initial) {
+        const index = cursor++;
+        upgradeHooks[index] = upgradeHooks[index] || { value: initial };
+        return [upgradeHooks[index].value, (next) => { upgradeHooks[index].value = next; }];
+      },
+      useEffect(factory) {
+        upgradeEffects.push(factory);
+      },
+    };
+    const patches = [];
+    const upgradedState = {
+      narration: { narratorId: 'aurora' },
+      desired: {
+        id: 'm1:affirmation:Love',
+        text: 'Eu reconheço o amor nos gestos pequenos e deixo que cuidem de mim também, no meu ritmo.',
+        lang: 'pt',
+      },
+      morningRitual: {
+        reminderEnabled: true,
+        reminderTime: '07:00',
+        weekdays: [1, 2, 3, 4, 5, 6, 7],
+        wakeAffirmationId: 'm1:affirmation:Love',
+        wakeAffirmationText: 'Eu acolho o afeto sem abandonar quem eu sou.',
+        wakeAffirmationLang: 'pt',
+        wakeNarratorId: 'aurora',
+        wakeSoundSource: 'neural_wav',
+      },
+    };
+    const Sync = new Function(
+      'React', 'Platform', 'useApp', 'useNarration', 'alarmContentForState', 'alarmSyncSignature',
+      'prepareNeuralAlarm', 'replaceScheduledAffirmationAlarm', 'scheduleAffirmationAlarm',
+      'getAffirmationAlarmCapability', 'cancelAffirmationAlarm', 'DEFAULT_AFFIRMATION_ALARM_ID', 'AppState',
+      `${contentSync}\nreturn NativeAlarmContentSync;`
+    )(
+      react,
+      { OS: 'ios' },
+      () => ({ state: upgradedState, saveMorningRitualPreferences: (patch) => patches.push(patch) }),
+      () => ({
+        preparePersonal: async () => {
+          ops.push('prepare');
+          return voiceOk ? { ok: true } : { ok: false };
+        },
+      }),
+      (state) => state.desired,
+      (desired, ritual, narratorId) => JSON.stringify([desired.id, desired.text, desired.lang, ritual.reminderTime, narratorId]),
+      async ({ preparePersonal }) => ({
+        audioBase64Wav: await service.alarmVoiceOrDeviceSpeech(async () => {
+          const prepared = await preparePersonal({});
+          return prepared.ok ? makePCM16WavBase64() : null;
+        }),
+      }),
+      alarm.replaceScheduled,
+      alarm.schedule,
+      alarm.getCapability,
+      alarm.cancel,
+      service.DEFAULT_AFFIRMATION_ALARM_ID,
+      { addEventListener: () => ({ remove() {} }) }
+    );
+    Sync();
+    upgradeEffects.forEach((effect) => effect());
+    for (let tick = 0; tick < 20; tick += 1) await new Promise((resolve) => setImmediate(resolve));
+    return { ops, patches, desired: upgradedState.desired };
+  }
+  const upgradedVoice = await upgradeSync(true);
+  assert.deepStrictEqual(
+    upgradedVoice.ops,
+    ['prepare', 'schedule:wav'],
+    `atualização com voz: prepara o som novo e só então substitui, sem cancelar (ops: ${upgradedVoice.ops})`
+  );
+  assert.ok(
+    upgradedVoice.patches.some(
+      (patch) =>
+        patch.wakeAffirmationText === upgradedVoice.desired.text &&
+        patch.wakeSoundSource === 'neural_wav' &&
+        patch.alarmSyncError === false
+    ) && !upgradedVoice.patches.some((patch) => patch.reminderEnabled === false),
+    `atualização com voz: guarda a frase nova com a voz dela (patches: ${JSON.stringify(upgradedVoice.patches)})`
+  );
+  const upgradedNoVoice = await upgradeSync(false);
+  assert.deepStrictEqual(
+    upgradedNoVoice.ops,
+    ['prepare'],
+    `atualização com a voz falhando: o som antigo fica, nenhum cancelamento nem troca (ops: ${upgradedNoVoice.ops})`
+  );
+  assert.ok(
+    !upgradedNoVoice.patches.some(
+      (patch) => 'wakeAffirmationText' in patch || 'wakeSoundSource' in patch || patch.reminderEnabled === false
+    ),
+    `atualização com a voz falhando: o alarme guardado é o antigo e segue ligado (patches: ${JSON.stringify(upgradedNoVoice.patches)})`
   );
   const screenSource = fs
     .readFileSync(path.join(root, 'screens', 'AffirmationAlarmScreen.js'), 'utf8')
