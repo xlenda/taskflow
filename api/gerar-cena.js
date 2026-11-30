@@ -1584,7 +1584,9 @@ function validateGeneratedJourneySuite(raw, input) {
 // the prompt rules, UNSAFE_OUTPUT and the one line of the Visions screen. A brief she already has an image for is
 // the one returned, whatever the provider wrote in its place.
 function preservedBriefs(input, kind) {
-  return new Map(
+  // Plain object, not a Map: verificar-protecao-gemini forbids Map construction here (no in-memory limits). The categories
+  // were already checked against JOURNEY_CATEGORIES, so no key can reach the prototype.
+  return Object.fromEntries(
     (input.preserveVisualBriefs || []).filter((item) => item.kind === kind).map((item) => [item.category, item.visualBrief])
   );
 }
@@ -1606,7 +1608,7 @@ function validateLongSuiteVisions(raw, input) {
     const category = journeyCategory(item, index);
     const title = requiredJourneyText(item, 'title', JOURNEY_OUTPUT_LIMITS_V2.title);
     const story = requiredJourneyText(item, 'story', JOURNEY_OUTPUT_LIMITS_V2.story);
-    const visualBrief = preserved.get(category) || requiredJourneyText(item, 'visualBrief', JOURNEY_OUTPUT_LIMITS_V2.visualBrief);
+    const visualBrief = preserved[category] || requiredJourneyText(item, 'visualBrief', JOURNEY_OUTPUT_LIMITS_V2.visualBrief);
     const words = story.split(' ').filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
     if (words < VISION_WORDS_V2[0] || words > VISION_WORDS_V2[1]) {
       throw new GenerationError('invalid_generation', undefined, `suite:vision_words:${category}:${words}`);
@@ -1635,7 +1637,7 @@ function validateLongSuiteAffirmations(raw, input) {
   const affirmations = raw.affirmations.map((item, index) => {
     const category = journeyCategory(item, index);
     const text = requiredJourneyText(item, 'text', JOURNEY_OUTPUT_LIMITS_V2.text);
-    const visualBrief = preserved.get(category) || requiredJourneyText(item, 'visualBrief', JOURNEY_OUTPUT_LIMITS_V2.visualBrief);
+    const visualBrief = preserved[category] || requiredJourneyText(item, 'visualBrief', JOURNEY_OUTPUT_LIMITS_V2.visualBrief);
     if (journeyAffirmationBreaksRules(text, visualBrief, input.lang)) {
       throw new GenerationError('invalid_generation', undefined, 'suite:affirmation_rules');
     }
