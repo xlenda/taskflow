@@ -20,10 +20,10 @@
       "infoPlist": {
         "CFBundleAllowMixedLocalizations": true,
         "NSAlarmKitUsageDescription": "Celeste uses alarms to wake you with the personal content you chose, such as an affirmation, vision, Anchor Scene, dream phrase or your own phrase.",
-        "NSMicrophoneUsageDescription": "Celeste uses the microphone only when you tap to check two repetitions of the affirmation shown on the screen. The audio is not stored.",
+        "NSMicrophoneUsageDescription": "Celeste uses the microphone only when you tap: to check two repetitions of the affirmation shown on the screen, or to dictate your answer after the daily session. The audio is not stored.",
         "NSPhotoLibraryAddUsageDescription": "Celeste only saves to your photo library the card or video you choose to save when sharing.",
         "NSPhotoLibraryUsageDescription": "Celeste does not read or send photos from your photo library. It only saves to your device the card or video you choose when sharing.",
-        "NSSpeechRecognitionUsageDescription": "Celeste uses on-device speech recognition to check two repetitions of the affirmation shown. The transcription is not stored."
+        "NSSpeechRecognitionUsageDescription": "Celeste uses on-device speech recognition to check two repetitions of the affirmation shown, and that transcription is not stored. It also turns the answer you dictate after the daily session into text you can edit before sending. The audio is not stored."
       }
     },
     "locales": {
@@ -53,7 +53,7 @@
         "expo-audio",
         {
           "enableBackgroundPlayback": true,
-          "microphonePermission": "Celeste uses the microphone only when you tap to check two repetitions of the affirmation shown on the screen. The audio is not stored.",
+          "microphonePermission": "Celeste uses the microphone only when you tap: to check two repetitions of the affirmation shown on the screen, or to dictate your answer after the daily session. The audio is not stored.",
           "recordAudioAndroid": false
         }
       ],

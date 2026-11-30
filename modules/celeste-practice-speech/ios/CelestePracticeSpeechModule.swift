@@ -5,6 +5,7 @@ import Speech
 
 struct PracticeSpeechOptions: Record {
   @Field var locale: String = "pt-BR"
+  @Field var maxSeconds: Double = 20
 }
 
 public final class CelestePracticeSpeechModule: Module {
@@ -25,6 +26,15 @@ public final class CelestePracticeSpeechModule: Module {
 
     AsyncFunction("recognize") { (options: PracticeSpeechOptions, promise: Promise) in
       self.startRecognition(options: options, promise: promise)
+    }
+    .runOnQueue(.main)
+
+    // Ends the listening and keeps what was heard: the pending recognize() settles with the final text.
+    AsyncFunction("stop") { (promise: Promise) in
+      if let session = self.activeSession {
+        self.finishListening(session)
+      }
+      promise.resolve()
     }
     .runOnQueue(.main)
 
@@ -93,6 +103,8 @@ public final class CelestePracticeSpeechModule: Module {
       return
     }
 
+    // The Celeste Plan listens for 20 s; the session check-in asks for 60. Never outside 5-60 s.
+    let maxSeconds = min(60, max(5, options.maxSeconds))
     let localeIdentifier = options.locale.trimmingCharacters(in: .whitespacesAndNewlines)
     guard Self.localePattern.firstMatch(
       in: localeIdentifier,
@@ -168,16 +180,39 @@ public final class CelestePracticeSpeechModule: Module {
 
       let timeout = DispatchWorkItem { [weak self, weak session] in
         guard let self, let session else { return }
-        self.failSession(session, code: "recognition_timeout", cancelTask: true)
+        self.finishListening(session)
       }
       session.timeout = timeout
-      DispatchQueue.main.asyncAfter(deadline: .now() + Self.recognitionTimeout, execute: timeout)
+      DispatchQueue.main.asyncAfter(deadline: .now() + maxSeconds, execute: timeout)
 
       audioEngine.prepare()
       try audioEngine.start()
     } catch {
       failSession(session, code: "audio_error", cancelTask: true)
     }
+  }
+
+  // The time is up, or she tapped to finish: the microphone closes at once and the recognizer gets a short
+  // moment to deliver the final text of what it already heard. Without it, the listening fails as a timeout.
+  private func finishListening(_ session: RecognitionSession) {
+    guard activeSession === session, !session.settled, !session.finishing else { return }
+    session.finishing = true
+    session.timeout?.cancel()
+    if session.audioEngine.isRunning {
+      session.audioEngine.stop()
+    }
+    if session.tapInstalled {
+      session.audioEngine.inputNode.removeTap(onBus: 0)
+      session.tapInstalled = false
+    }
+    session.request.endAudio()
+
+    let timeout = DispatchWorkItem { [weak self, weak session] in
+      guard let self, let session else { return }
+      self.failSession(session, code: "recognition_timeout", cancelTask: true)
+    }
+    session.timeout = timeout
+    DispatchQueue.main.asyncAfter(deadline: .now() + Self.finalResultGrace, execute: timeout)
   }
 
   private func handleRecognitionCallback(
@@ -414,6 +449,7 @@ public final class CelestePracticeSpeechModule: Module {
     var task: SFSpeechRecognitionTask?
     var timeout: DispatchWorkItem?
     var tapInstalled = false
+    var finishing = false
     var settled = false
 
     init(
@@ -438,7 +474,8 @@ public final class CelestePracticeSpeechModule: Module {
   private static let apiVersion = "1"
   private static let maxResults = 5
   private static let audioBufferSize: AVAudioFrameCount = 1_024
-  private static let recognitionTimeout: TimeInterval = 20
+  // After the microphone closes: how long the recognizer may take to deliver the final text.
+  private static let finalResultGrace: TimeInterval = 3
   private static let localePattern = try! NSRegularExpression(
     pattern: "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"
   )

@@ -25,6 +25,9 @@ class PracticeSpeechOptions : Record {
   @Field
   var locale: String = DEFAULT_LOCALE
 
+  @Field
+  var maxSeconds: Double = 20.0
+
   companion object {
     const val DEFAULT_LOCALE = "pt-BR"
   }
@@ -79,6 +82,14 @@ class CelestePracticeSpeechModule : Module() {
       }
     }
 
+    // Ends the listening and keeps what was heard: the pending recognize() settles with the final text.
+    AsyncFunction("stop") { promise: Promise ->
+      onMain {
+        activeSession?.let { finishListening(it) }
+        promise.resolve()
+      }
+    }
+
     AsyncFunction("cancel") { promise: Promise ->
       onMain {
         activeSession?.let { failSession(it, "cancelled", cancelFirst = true) }
@@ -123,8 +134,10 @@ class CelestePracticeSpeechModule : Module() {
     val session = RecognitionSession(recognizer, promise)
     activeSession = session
     session.timeout = Runnable {
-      failSession(session, "recognition_timeout", cancelFirst = true)
+      finishListening(session)
     }
+    // The Celeste Plan listens for 20 s; the session check-in asks for 60. Never outside 5-60 s.
+    val maxMillis = (options.maxSeconds.coerceIn(5.0, 60.0) * 1000).toLong()
 
     val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
       putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -136,8 +149,25 @@ class CelestePracticeSpeechModule : Module() {
 
     try {
       recognizer.setRecognitionListener(listenerFor(session))
-      mainHandler.postDelayed(session.timeout, RECOGNITION_TIMEOUT_MS)
+      mainHandler.postDelayed(session.timeout, maxMillis)
       recognizer.startListening(intent)
+    } catch (_error: Throwable) {
+      failSession(session, "recognizer_unavailable")
+    }
+  }
+
+  // The time is up, or she tapped to finish: the recognizer stops listening and gets a short moment to deliver
+  // the text of what it already heard. Without it, the listening fails as a timeout.
+  private fun finishListening(session: RecognitionSession) {
+    if (activeSession !== session || session.settled || session.finishing) return
+    session.finishing = true
+    mainHandler.removeCallbacks(session.timeout)
+    session.timeout = Runnable {
+      failSession(session, "recognition_timeout", cancelFirst = true)
+    }
+    mainHandler.postDelayed(session.timeout, FINAL_RESULT_GRACE_MS)
+    try {
+      session.recognizer.stopListening()
     } catch (_error: Throwable) {
       failSession(session, "recognizer_unavailable")
     }
@@ -319,6 +349,7 @@ class CelestePracticeSpeechModule : Module() {
     val promise: Promise
   ) {
     lateinit var timeout: Runnable
+    var finishing = false
     var settled = false
   }
 
@@ -326,7 +357,8 @@ class CelestePracticeSpeechModule : Module() {
     private const val MODULE_NAME = "CelestePracticeSpeech"
     private const val API_VERSION = "1"
     private const val MAX_RESULTS = 5
-    private const val RECOGNITION_TIMEOUT_MS = 20_000L
+    // After the listening stops: how long the recognizer may take to deliver the final text.
+    private const val FINAL_RESULT_GRACE_MS = 3_000L
     private val LOCALE_PATTERN = Regex("^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
     private val WHITESPACE_PATTERN = Regex("\\s+")
   }

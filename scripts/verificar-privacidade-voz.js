@@ -392,6 +392,149 @@ assert.ok(personalNarrationSurfaces >= 6, 'Privacy gate did not find every perso
   }
 }
 
+// 1.0.3 (Tarefa 9): the three permission texts name the session answer and say the audio is not stored; the
+// check-in component dictates through services/practiceSpeech.js only (it never records, stores or uploads audio),
+// asks for 60 s, cuts the answer at 600 characters and refuses an answer with fewer than 2 letters.
+{
+  const appConfig = JSON.parse(read('app.json')).expo;
+  const ptPermissions = JSON.parse(read('locales/pt.json')).ios;
+  const audioPlugin = appConfig.plugins.find((plugin) => Array.isArray(plugin) && plugin[0] === 'expo-audio');
+  for (const [label, text, answer, notStored] of [
+    ['app.json NSMicrophoneUsageDescription', appConfig.ios.infoPlist.NSMicrophoneUsageDescription, /answer after the daily session/, /not stored/],
+    ['app.json NSSpeechRecognitionUsageDescription', appConfig.ios.infoPlist.NSSpeechRecognitionUsageDescription, /answer you dictate after the daily session/, /not stored/],
+    ['app.json expo-audio microphonePermission', audioPlugin[1].microphonePermission, /answer after the daily session/, /not stored/],
+    ['locales/pt.json NSMicrophoneUsageDescription', ptPermissions.NSMicrophoneUsageDescription, /resposta depois da sessão diária/, /não é (?:guardado|armazenado)/],
+    ['locales/pt.json NSSpeechRecognitionUsageDescription', ptPermissions.NSSpeechRecognitionUsageDescription, /resposta que você dita depois da sessão diária/, /não é (?:guardado|armazenado)/],
+  ]) {
+    assert.match(String(text), answer, `${label}: does not name the answer after the session`);
+    assert.match(String(text), notStored, `${label}: does not say the audio is not stored`);
+  }
+
+  const checkinFile = path.join(ROOT, 'components', 'SessionCheckin.js');
+  const checkinSource = fs.readFileSync(checkinFile, 'utf8');
+  assert.doesNotMatch(
+    checkinSource,
+    /useAudioRecorder|expo-audio|expo-av|MediaRecorder|getUserMedia|AudioRecord|FileSystem|AsyncStorage|localStorage|XMLHttpRequest|FormData|\bfetch\s*\(|sendBeacon|console\./,
+    'The check-in component must not record, store or upload anything by itself'
+  );
+  assert.match(checkinSource, /from '\.\.\/services\/practiceSpeech'/, 'Check-in dictation must use the shared recognizer');
+  assert.match(checkinSource, /recognize\(\{\s*locale,\s*maxSeconds:\s*CHECKIN_MAX_SECONDS\s*\}\)/);
+  assert.match(checkinSource, /const CHECKIN_MAX_SECONDS = 60;/);
+  assert.match(checkinSource, /DAILY_TEXT_LIMITS\.checkin/);
+
+  const element = (type, props) => ({ type, props: props || {} });
+  // The first useState of the component is the text of the field: `typed` plays what she wrote.
+  let typed = null;
+  const hooks = {
+    useState: (value) => {
+      const first = typed !== null;
+      const state = first ? typed : value;
+      typed = null;
+      return [state, () => {}];
+    },
+    useCallback: (fn) => fn,
+    useEffect: () => {},
+    useMemo: (fn) => fn(),
+    useRef: (current) => ({ current }),
+  };
+  const mocks = {
+    react: { __esModule: true, default: hooks, ...hooks },
+    'react/jsx-runtime': { jsx: element, jsxs: element, Fragment: 'Fragment' },
+    'react-native': {
+      ActivityIndicator: 'ActivityIndicator',
+      Modal: 'Modal',
+      Platform: { OS: 'ios' },
+      Pressable: 'Pressable',
+      StyleSheet: { create: (styles) => styles },
+      Text: 'Text',
+      TextInput: 'TextInput',
+      View: 'View',
+    },
+    '@expo/vector-icons': { Ionicons: 'Ionicons' },
+    './PrimaryButton': { __esModule: true, default: 'PrimaryButton' },
+    '../ui/theme': { useTheme: () => ({}) },
+    '../utils/colors': { alpha: (color) => color },
+    '../utils/useT': { useT: () => ({ lang: 'pt', t: (field) => field.pt }) },
+    '../services/practiceSpeech': {
+      getCapability: async () => ({ supported: true, authorization: 'authorized' }),
+      requestPermission: async () => ({ supported: true, authorization: 'authorized' }),
+      recognize: async () => ({ candidates: ['fala'], confidence: [1] }),
+      stop: async () => {},
+      cancel: async () => {},
+    },
+  };
+  const loaded = new Module(checkinFile, module);
+  loaded.filename = checkinFile;
+  loaded.paths = Module._nodeModulePaths(path.dirname(checkinFile));
+  const originalLoad = Module._load;
+  Module._load = (request, parent, isMain) =>
+    Object.prototype.hasOwnProperty.call(mocks, request) ? mocks[request] : originalLoad(request, parent, isMain);
+  let checkin;
+  try {
+    loaded._compile(
+      transformSync(checkinSource, { filename: checkinFile, presets: ['babel-preset-expo'], sourceType: 'module' }).code,
+      checkinFile
+    );
+    checkin = loaded.exports;
+  } finally {
+    Module._load = originalLoad;
+  }
+
+  // The rule of what may be sent: 2 letters or more, one line, at most 600 characters.
+  for (const refused of [undefined, null, '', '   ', 'a', '1', '12345', '?!', ' a 1 ']) {
+    assert.strictEqual(
+      checkin.checkinAnswer(refused),
+      '',
+      `Check-in accepted an answer without 2 letters: ${JSON.stringify(refused)}`
+    );
+  }
+  assert.strictEqual(checkin.checkinAnswer(' oi '), 'oi');
+  assert.strictEqual(checkin.checkinAnswer('Foi\n\nbom  hoje'), 'Foi bom hoje');
+  assert.strictEqual(checkin.checkinAnswer('á'.repeat(700)).length, 600, 'Check-in must be cut at 600 characters');
+
+  const nodes = (node) =>
+    Array.isArray(node)
+      ? node.flatMap(nodes)
+      : node && typeof node === 'object' && node.props
+        ? [node, ...nodes(node.props.children)]
+        : [];
+  const byId = (tree, id) => tree.find((node) => node.props.testID === id);
+  const submitted = [];
+  const open = nodes(checkin.default({ onSubmit: (answer) => submitted.push(answer) }));
+  for (const id of ['session-checkin', 'checkin-mic', 'checkin-text', 'checkin-send', 'checkin-info']) {
+    assert.ok(byId(open, id), `Check-in is missing ${id}`);
+  }
+  assert.strictEqual(byId(open, 'checkin-text').props.maxLength, 600, 'The check-in field must stop at 600 characters');
+  assert.strictEqual(byId(open, 'checkin-send').props.disabled, true, 'An empty check-in must not be sendable');
+  byId(open, 'checkin-send').props.onPress();
+  assert.deepStrictEqual(submitted, [], 'An empty check-in was sent');
+
+  typed = 'a';
+  const oneLetter = nodes(checkin.default({ onSubmit: (answer) => submitted.push(answer) }));
+  assert.strictEqual(byId(oneLetter, 'checkin-send').props.disabled, true, 'One letter must not be sendable');
+  byId(oneLetter, 'checkin-send').props.onPress();
+  assert.deepStrictEqual(submitted, [], 'A one-letter check-in was sent');
+
+  typed = `  Foi bom.\n${'á'.repeat(700)}`;
+  const written = nodes(checkin.default({ onSubmit: (answer) => submitted.push(answer) }));
+  assert.strictEqual(byId(written, 'checkin-send').props.disabled, false, 'A written check-in must be sendable');
+  byId(written, 'checkin-send').props.onPress();
+  assert.deepStrictEqual(
+    submitted,
+    [{ text: `Foi bom. ${'á'.repeat(591)}`, via: 'text' }],
+    'The check-in must send one line of at most 600 characters, marked as typed'
+  );
+
+  const sent = nodes(checkin.default({ onSubmit: () => {}, sent: true, streak: 3 }));
+  assert.ok(byId(sent, 'checkin-done'), 'After sending, the check-in must show the come-back-tomorrow state');
+  assert.strictEqual(String(byId(sent, 'checkin-streak').props.children), '3');
+  assert.ok(!byId(sent, 'checkin-mic') && !byId(sent, 'checkin-send'), 'A sent check-in must not ask again');
+  assert.ok(
+    sent.some((node) => node.type === 'Text' && /Volta amanhã/.test(String(node.props.children))),
+    'A sent check-in must say to come back tomorrow'
+  );
+}
+
 process.stdout.write(
   `Voice privacy: ${personalNarrationSurfaces} consent-aware neural surfaces; secrets stay server-side\n`
 );

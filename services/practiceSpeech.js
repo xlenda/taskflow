@@ -2,7 +2,7 @@ import { NativeModules, Platform } from 'react-native';
 
 const MODULE_NAME = 'CelestePracticeSpeech';
 const DEFAULT_LOCALE = 'pt-BR';
-const WEB_TIMEOUT_MS = 20_000;
+const DEFAULT_MAX_SECONDS = 20;
 const LOCALE_PATTERN = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 const ERROR_CODES = new Set([
   'android_version_unsupported',
@@ -50,6 +50,15 @@ function normalizeLocale(options) {
   const locale = typeof options?.locale === 'string' ? options.locale.trim() : DEFAULT_LOCALE;
   if (!LOCALE_PATTERN.test(locale)) throw speechError('invalid_locale');
   return locale;
+}
+
+// How long one listening may last: the 20 s of the Celeste Plan by default; the session check-in asks for 60.
+// Always between 5 and 60 seconds, here and again in each native module.
+function normalizeMaxSeconds(options) {
+  const value = options?.maxSeconds;
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(60, Math.max(5, value))
+    : DEFAULT_MAX_SECONDS;
 }
 
 function resolveNativeModule() {
@@ -215,7 +224,7 @@ export async function requestPermission(options = {}) {
   }
 }
 
-function recognizeOnWeb(locale) {
+function recognizeOnWeb(locale, maxSeconds) {
   const SpeechRecognition = webSpeechConstructor();
   if (!SpeechRecognition) return Promise.reject(speechError('web_speech_unavailable'));
   if (activeWebSession) return Promise.reject(speechError('recognizer_busy'));
@@ -276,7 +285,7 @@ function recognizeOnWeb(locale) {
       finish(null, code);
     };
     recognizer.onend = () => finish(null, 'no_match');
-    session.timeout = setTimeout(() => finish(null, 'recognition_timeout'), WEB_TIMEOUT_MS);
+    session.timeout = setTimeout(() => finish(null, 'recognition_timeout'), maxSeconds * 1000);
 
     try {
       recognizer.start();
@@ -288,7 +297,8 @@ function recognizeOnWeb(locale) {
 
 export async function recognize(options = {}) {
   const locale = normalizeLocale(options);
-  if (Platform.OS === 'web') return recognizeOnWeb(locale);
+  const maxSeconds = normalizeMaxSeconds(options);
+  if (Platform.OS === 'web') return recognizeOnWeb(locale, maxSeconds);
   if (!['android', 'ios'].includes(Platform.OS)) throw speechError('on_device_unavailable');
 
   const nativeModule = resolveNativeModule();
@@ -296,7 +306,7 @@ export async function recognize(options = {}) {
     throw speechError('native_module_missing');
   }
   try {
-    return normalizeRecognitionResult(await nativeModule.recognize({ locale }));
+    return normalizeRecognitionResult(await nativeModule.recognize({ locale, maxSeconds }));
   } catch (error) {
     throw speechError(error?.code, 'recognition_error');
   }
@@ -331,4 +341,28 @@ export async function cancel() {
   }
 }
 
-export default { getCapability, requestPermission, recognize, cancel };
+// Ends the listening and keeps what was heard: the pending recognize() still resolves with the text (or rejects
+// with no_match when nothing was said). cancel() throws the text away.
+export async function stop() {
+  if (Platform.OS === 'web') {
+    try {
+      activeWebSession?.recognizer.stop();
+    } catch (_error) {
+      // The browser may already have closed the recognition session.
+    }
+    return;
+  }
+  if (!['android', 'ios'].includes(Platform.OS)) return;
+  const nativeModule = resolveNativeModule();
+  if (!nativeModule || typeof nativeModule.stop !== 'function') {
+    await cancel();
+    return;
+  }
+  try {
+    await nativeModule.stop();
+  } catch (error) {
+    throw speechError(error?.code, 'recognition_error');
+  }
+}
+
+export default { getCapability, requestPermission, recognize, stop, cancel };

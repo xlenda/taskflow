@@ -107,7 +107,7 @@ async function main() {
   assert.match(kotlin, /SpeechRecognizer\.isOnDeviceRecognitionAvailable\s*\(/);
   assert.match(kotlin, /Build\.VERSION_CODES\.S/);
   assert.match(kotlin, /Handler\(Looper\.getMainLooper\(\)\)/);
-  assert.match(kotlin, /RECOGNITION_TIMEOUT_MS/);
+  assert.match(kotlin, /FINAL_RESULT_GRACE_MS/);
   assert.match(kotlin, /recognizer\.destroy\(\)/);
   assert.match(kotlin, /RecognizerIntent\.EXTRA_PREFER_OFFLINE/);
   assert.doesNotMatch(kotlin, /SpeechRecognizer\.createSpeechRecognizer\s*\(/);
@@ -139,7 +139,7 @@ async function main() {
   assert.match(swift, /AVAudioEngine\(\)/);
   assert.match(swift, /SFSpeechRecognizer\.requestAuthorization/);
   assert.match(swift, /requestRecordPermission/);
-  assert.match(swift, /recognitionTimeout/);
+  assert.match(swift, /finalResultGrace/);
   assert.match(swift, /audioEngine\.stop\(\)/);
   assert.match(swift, /removeTap\(onBus:\s*0\)/);
   assert.match(swift, /request\.endAudio\(\)/);
@@ -166,6 +166,16 @@ async function main() {
     /SFSpeechURLRecognitionRequest|FileManager|Data\(contentsOf:|URLSession|MediaRecorder|print\s*\(|os_log/
   );
   const recognizeSection = swift.slice(swift.indexOf('private func startRecognition'));
+  // 1.0.3: the session check-in dictates for up to 60 s. The limit is an option (default: the 20 s of the Celeste
+  // Plan), clamped to 5-60 in JS and again in each native module; recognition stays on the device.
+  assert.match(swift, /@Field var maxSeconds: Double = 20\b/);
+  assert.match(swift, /let maxSeconds = min\(60(?:\.0)?, max\(5(?:\.0)?, options\.maxSeconds\)\)/);
+  assert.match(recognizeSection, /deadline: \.now\(\) \+ maxSeconds\b/);
+  assert.match(swift, /AsyncFunction\("stop"\)/);
+  assert.match(kotlin, /var maxSeconds: Double = 20\.0/);
+  assert.match(kotlin, /options\.maxSeconds\.coerceIn\(5\.0, 60\.0\)/);
+  assert.match(kotlin, /postDelayed\(session\.timeout, maxMillis\)/);
+  assert.match(kotlin, /AsyncFunction\("stop"\)/);
   assert.doesNotMatch(recognizeSection, /SFSpeechRecognizer\.requestAuthorization|requestRecordPermission/);
 
   assert.match(serviceSource, /require\('expo-modules-core'\)/);
@@ -316,11 +326,11 @@ async function main() {
     ['getCapability', { locale: 'pt-BR' }],
     ['getCapability', { locale: 'pt-BR' }],
     ['requestPermission', { locale: 'pt-BR' }],
-    ['recognize', { locale: 'pt-BR' }],
+    ['recognize', { locale: 'pt-BR', maxSeconds: 20 }],
     ['getCapability', { locale: 'en-US' }],
     ['getCapability', { locale: 'en-US' }],
     ['requestPermission', { locale: 'en-US' }],
-    ['recognize', { locale: 'en-US' }],
+    ['recognize', { locale: 'en-US', maxSeconds: 20 }],
     ['cancel'],
   ]);
 
@@ -393,13 +403,37 @@ async function main() {
     ['getCapability', { locale: 'pt-BR' }],
     ['getCapability', { locale: 'pt-BR' }],
     ['requestPermission', { locale: 'pt-BR' }],
-    ['recognize', { locale: 'pt-BR' }],
+    ['recognize', { locale: 'pt-BR', maxSeconds: 20 }],
     ['getCapability', { locale: 'en-US' }],
     ['getCapability', { locale: 'en-US' }],
     ['requestPermission', { locale: 'en-US' }],
-    ['recognize', { locale: 'en-US' }],
+    ['recognize', { locale: 'en-US', maxSeconds: 20 }],
     ['cancel'],
   ]);
+
+  // maxSeconds: default 20, clamped to 5-60, never passed through raw. stop() ends the listening and keeps the text.
+  const limitCalls = [];
+  const limited = loadService(compiled, {
+    platform: 'ios',
+    nativeModule: {
+      recognize: async (options) => {
+        limitCalls.push(options);
+        return { candidates: ['ok'], confidence: [1] };
+      },
+      stop: async () => limitCalls.push('stop'),
+    },
+  });
+  for (const maxSeconds of [60, 999, 1, 0, -3, 'abc', NaN, Infinity, null, undefined, 42.4]) {
+    await limited.recognize({ locale: 'pt-BR', maxSeconds });
+  }
+  assert.deepStrictEqual(
+    limitCalls.map((options) => options.maxSeconds),
+    [60, 60, 5, 5, 5, 20, 20, 20, 20, 20, 42.4]
+  );
+  assert.ok(limitCalls.every((options) => Object.keys(options).sort().join() === 'locale,maxSeconds'));
+  assert.strictEqual(typeof limited.stop, 'function');
+  await limited.stop();
+  assert.strictEqual(limitCalls.at(-1), 'stop');
 
   class FakeSpeechRecognition {
     constructor() {
@@ -429,6 +463,18 @@ async function main() {
     const webCapabilityResult = await web.getCapability();
     assert.strictEqual(webCapabilityResult.supported, true);
     assert.strictEqual(webCapabilityResult.onDevice, false);
+    const delays = [];
+    const realSetTimeout = globalThis.setTimeout;
+    globalThis.setTimeout = (fn, delay, ...rest) => {
+      delays.push(delay);
+      return realSetTimeout(fn, delay, ...rest);
+    };
+    try {
+      await web.recognize({ locale: 'pt-BR', maxSeconds: 999 });
+    } finally {
+      globalThis.setTimeout = realSetTimeout;
+    }
+    assert.ok(delays.includes(60_000), 'the website must listen for the clamped maxSeconds');
     const webResult = await web.recognize({ locale: 'pt-BR' });
     assert.deepStrictEqual(Object.keys(webResult).sort(), ['candidates', 'confidence']);
     assert.deepStrictEqual(webResult.candidates, [
