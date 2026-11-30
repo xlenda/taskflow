@@ -197,12 +197,32 @@ async function main() {
       lruRecords,
       lruKeys[3],
       now,
-      40,
-      64 * 1024 * 1024,
+      120,
+      192 * 1024 * 1024,
       2500
     ),
     [lruKeys[0], lruKeys[1]],
     'cache deve expirar itens sem uso sem remover o item protegido'
+  );
+  // Tetos padrao do cache (sem passar limites): textos longos da 1.0.3.
+  const cacheRecords = (count, size) =>
+    Array.from({ length: count }, (_, index) => ({
+      key: storage.createNarrationAudioCacheKey({ text: `Pedaco ${index}.`, narratorId: 'serena', lang: 'pt' }),
+      size,
+      createdAt: now - 1000,
+      lastAccessedAt: now - (count - index) * 1000,
+    }));
+  const fullCache = cacheRecords(121, 1000);
+  assert.deepStrictEqual(
+    storage.narrationAudioStorageInternals.evictionKeys(fullCache, fullCache[120].key, now),
+    [fullCache[0].key],
+    'o cache guarda 120 pedacos e expulsa so o 121o menos usado'
+  );
+  const oneVoice = cacheRecords(32, Math.round(2.7 * 1024 * 1024));
+  assert.deepStrictEqual(
+    storage.narrationAudioStorageInternals.evictionKeys(oneVoice, oneVoice[31].key, now),
+    [],
+    '32 pedacos de 2,7 MB (uma voz e um idioma) cabem sem expulsao'
   );
 
   const persistentAudioCache = new Map();
@@ -768,8 +788,8 @@ async function main() {
   assert.match(storageSource, /BroadcastChannel/);
   assert.match(storageSource, /Paths\.cache/);
   assert.doesNotMatch(storageSource, /Paths\.document/);
-  assert.match(storageSource, /MAX_CACHE_BYTES\s*=\s*64 \* 1024 \* 1024/);
-  assert.match(storageSource, /MAX_CACHE_ENTRIES\s*=\s*40/);
+  assert.match(storageSource, /MAX_CACHE_BYTES\s*=\s*192 \* 1024 \* 1024;/);
+  assert.match(storageSource, /MAX_CACHE_ENTRIES\s*=\s*120;/);
   assert.match(storageSource, /PRUNE_INTERVAL_MS\s*=\s*24 \* 60 \* 60 \* 1000/);
   assert.match(storageSource, /async function webPrune\(now\)/);
   assert.match(storageSource, /async function nativePrune\(now\)/);

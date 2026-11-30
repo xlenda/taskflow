@@ -690,6 +690,26 @@ test('migrations 008-012 and paid routes keep operation accounting fail-closed',
   }
 });
 
+test('migration 016 raises only the audio quota: 480 per person, 960 per actor', () => {
+  const sql = fs
+    .readFileSync(path.resolve(__dirname, '..', 'supabase', 'migrations', '016_audio_quota_103.sql'), 'utf8')
+    .replace(/\r\n/g, '\n');
+  const statements = sql
+    .replace(/--[^\n]*/g, '')
+    .replace(/\s+/g, ' ')
+    .toLowerCase()
+    .split(';')
+    .map((statement) => statement.trim())
+    .filter(Boolean);
+  assert.deepStrictEqual(
+    statements,
+    [
+      "update public.celeste_generation_operation_policy set user_daily_units = 480, actor_daily_units = 960, updated_at = now() where operation = 'audio'",
+    ],
+    'a 016 so muda a linha audio (480/960); nenhuma outra operacao nem tabela'
+  );
+});
+
 // Android voice: Play Integrity "standard request". Docs:
 // developer.android.com/google/play/integrity/standard (decodeIntegrityToken) and
 // developer.android.com/google/play/integrity/verdicts (payload fields).
@@ -983,8 +1003,9 @@ test('verified Android voice still hits the per-person and global daily caps', {
   t.after(restore);
   process.env.CELESTE_PLAY_INTEGRITY_SERVICE_ACCOUNT_B64 = SERVICE_ACCOUNT_B64;
   // The reservation RPC simulated with migration 010's order of checks
-  // (user/operation, actor/operation, then the weighted global ceiling).
-  const limits = { userOperation: 320, actorOperation: 640, global: 400 };
+  // (user/operation, actor/operation, then the weighted global ceiling), with
+  // migration 016's audio limits.
+  const limits = { userOperation: 480, actorOperation: 960, global: 560 };
   const used = { user: new Map(), actor: new Map(), global: 0 };
   const state = {
     verdicts: {},
@@ -1025,7 +1046,7 @@ test('verified Android voice still hits the per-person and global daily caps', {
   };
   const LIMITED = { error: 'daily_generation_limit_reached', status: 429 };
 
-  for (let index = 0; index < 16; index += 1) {
+  for (let index = 0; index < 24; index += 1) {
     const allowed = await speak('android-anonymous-session');
     assert.strictEqual(allowed.ok, true, `pedido ${index + 1}: ${JSON.stringify(allowed)}`);
   }
