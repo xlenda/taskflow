@@ -5,11 +5,11 @@ Modelo interno. Completar dados de contato e caminhos exatos no build final.
 ## Acesso
 
 - A versao atual nao exige conta para concluir o onboarding e usar a pratica local.
-- No iPhone (1.0.2), depois do onboarding, o app exige assinatura (ver a seção
+- No iPhone (desde a 1.0.2), depois do onboarding, o app exige assinatura (ver a seção
   abaixo). Não existe conta Celeste: a assinatura é da conta da Apple.
 - Se login for ativado antes do envio, fornecer uma conta de demonstracao que nao expire.
 
-## Assinatura no iPhone (1.0.2)
+## Assinatura no iPhone (desde a 1.0.2)
 
 - Onde o paywall aparece: logo depois do onboarding e da revelação da
   Cena-Âncora (tocar em `Guardar minha Cena-Âncora`). A entrada e a revelação
@@ -32,9 +32,30 @@ Modelo interno. Completar dados de contato e caminhos exatos no build final.
   assinatura, pela compra dentro do app da Apple (RevenueCat confere a compra).
 - Como o revisor testa: as compras rodam no sandbox da App Store; qualquer
   conta sandbox da Apple assina, começa o teste, cancela e restaura.
-- Sessão de 7 minutos: cartão no topo da Início; com fone, um toque conduz
-  respiração, desejo, Cena-Âncora, três afirmações, o passo da jornada da
-  semana, a Ponte de Hoje e o fechamento.
+- Preço (1.0.3): US$ 49,99 por ano e US$ 9,99 por mês, os dois com o teste
+  grátis de 7 dias; o valor em reais é definido no App Store Connect. O app e a
+  ficha continuam sem preço escrito.
+
+## Sessão diária (1.0.3): áudio em segundo plano e check-in
+
+- Cartão da sessão no topo da Início; um toque e a sessão de 7 minutos toca do
+  começo ao fim, com música suave por baixo, sem outro toque: respiração,
+  desejo, Cena-Âncora, visualização guiada, três afirmações, o passo da
+  jornada da semana e o fechamento.
+- `UIBackgroundModes: audio` existe só para essa sessão: música e voz seguem com
+  a tela bloqueada ou o app em segundo plano, e a tela bloqueada mostra tocar e
+  pausar. No fim (ou ao sair da sessão) o modo de áudio volta ao de sempre e o
+  resto da narração não toca em segundo plano. Falas do guia e música vêm dentro
+  do app; os trechos pessoais usam a voz escolhida, baixada antes, ou a do aparelho.
+- Check-in depois da sessão: a pessoa conta como foi escrevendo ou tocando no
+  microfone para ditar (até 60 s). O microfone só começa com o toque, a fala é
+  transcrita no aparelho (no site, pelo navegador) e cai num campo editável; o
+  áudio nunca é guardado nem enviado. Sem permissão, ela escreve.
+- Com o consentimento adulto de nuvem, só o texto do último check-in (até 600
+  caracteres) vai pelo servidor ao provedor de texto (Anthropic; OpenAI como
+  failover) para escrever a próxima sessão, sem ficar guardado no servidor; os
+  trechos pessoais dela vão à ElevenLabs logo depois. Sem consentimento, a
+  próxima sessão é montada no aparelho. A sessão nova aparece no dia seguinte.
 
 ## Conteudo personalizado
 
@@ -79,6 +100,7 @@ Modelo interno. Completar dados de contato e caminhos exatos no build final.
   remover a pratica local.
 - No Plano Celeste, audio e transcricao captados pelo microfone sao descartados.
   Somente um recibo minimo da pratica fica localmente, sem o texto reconhecido.
+- O texto do check-in da sessão diária fica no aparelho (só os 30 mais recentes).
 - O backup é um JSON legível e sem criptografia. O app abre a folha de
   compartilhamento do sistema e a web baixa o arquivo; ele não inclui denúncias
   enviadas, consentimentos do aparelho, notificações agendadas nem arquivos de imagem.
@@ -191,29 +213,36 @@ Texto atualizado em 21/10, o mesmo da auditoria
 
 > No sign-in or credentials are required. Select a language and complete onboarding; the first Anchor Scene is created on the device with cloud processing off. This Android version has no Community, purchases, ads or exact alarm, and it does not generate images with AI. Its AI features are text and voice, both made from the user's own content and only after consent. The first time the user taps to listen, or creates a new desire on Home, a dialog asks them to confirm they are 18 or older and to allow the AI voice and AI-written texts. Texts: Celeste's server then has an AI text model rewrite the Anchor Scene and the visions and affirmations for six life areas from the user's desire and selected onboarding answers (Visions and Affirmations tabs); before consent, or without a connection, these texts are assembled on the device from the same answers. When the user switches the app language, the scene is translated by Google Gemini through Celeste's server, with the same Play Integrity check: the AI-written scene or, if the AI has not rewritten it, the on-device one (title, intention, affirmation, story, identity phrase, bridge step and the labels of the answers it used), with saved names of the user's children and other people replaced by "someone close to me". Voice: when the user taps to listen to their own affirmation, vision, story or Anchor Scene, Celeste can read that text aloud with an AI voice from ElevenLabs, in the narrator chosen at the reveal or in Profile > Narration voice; only the text they asked to hear, its language and the chosen voice are sent, through Celeste's server, to create the audio. The server accepts AI text and voice requests only from the app installed from Google Play (Play Integrity); otherwise, or offline, the texts stay the on-device versions and the device's built-in voice plays with a notice. Reporting: on every screen that shows AI-written text in full or plays the AI voice, tap "Report this AI content", choose a reason and submit without leaving the app. After the scene is revealed, the standard Google Play in-app review dialog may appear once. "My wake-up": Home > My wake-up, add an Anchor Scene, vision or affirmation, choose a time and turn the reminder on; it is an ordinary notification with sound (no exact alarm) that opens the sequence, which plays after a tap. Sharing: open an affirmation, vision or the Anchor Scene, tap Share, preview the card, then share the image or the 8-second video through the system share sheet. Celeste Plan: Home > Celeste Plan, select a vision or Anchor Scene and an affirmation, tap Listen to full vision, then tap to start the microphone (on-device recognition only; nothing is stored or uploaded); Not now, Snooze 10 min and manual completion are available.
 
-## Notas em inglês para a revisão da Apple (1.0.2, com assinatura)
+## Notas em inglês para a revisão da Apple (1.0.3)
 
 Mesmos textos do kit do dono (`NOTAS PARA A REVISAO DA APPLE.txt`, 24/11) e do
 `PREENCHER-APP-STORE-CONNECT.md`. A revisão da Apple lê em inglês: colar só o inglês.
 
-### Versão 1.0.2 (Informações para a equipe de revisão > Notas)
+### Versão 1.0.3 (Informações para a equipe de revisão > Notas)
 
-> Celeste is a personal reflection and well-being app: affirmations, "Anchor Scene" visualizations, a one-minute ritual and a dream journal. New in 1.0.2: a 7-minute guided audio session and a new 7-day journey every week.
+> Celeste is a personal reflection and well-being app: affirmations, "Anchor Scene" visualizations, a one-minute ritual and a dream journal. New in 1.0.3: the daily 7-minute session plays continuously with soft music, a short check-in after it (typed or dictated) shapes the next day's session, visions are longer, and the wake-up alarm can be tested.
 >
-> SUBSCRIPTION (new in 1.0.2, iPhone only)
+> BACKGROUND AUDIO (UIBackgroundModes: audio, new in 1.0.3)
+> - Used only by the daily 7-minute guided session. To try it: on Home, tap the session card once (headphones recommended). Music and voice play from start to finish with no further taps and keep playing when the screen locks or the app goes to the background; the lock screen shows play and pause controls.
+> - When the session ends or the user leaves it, the app returns to its normal audio mode; the rest of the app's narration does not play in the background.
+> - The guide lines and the music are bundled in the app. The personal parts use the chosen neural voice, downloaded in advance, or the system voice.
+>
+> MICROPHONE AND SPEECH RECOGNITION
+> - Daily check-in (new): after the session, the user answers "how was it?" by typing or by tapping the microphone to dictate (up to 60 seconds). On iPhone, speech is transcribed on the device (on-device recognition only) into an editable text field. Audio is never stored or uploaded. If permission is denied, typing still works.
+> - Celeste Plan practice (unchanged): after a separate tap, on-device recognition of two repetitions of the affirmation shown on screen. Audio and transcript are discarded.
+> - With the in-app adult cloud consent, only the latest check-in text (up to 600 characters) is sent through Celeste's server to the AI text provider to write the next session; the server does not store it. Without consent, the next session is assembled on the device.
+>
+> SUBSCRIPTION (iPhone only, unchanged since 1.0.2)
 > - Celeste Premium: yearly and monthly auto-renewable subscriptions in one group, each with a 7-day free trial for new subscribers. Purchases use StoreKit through the RevenueCat SDK.
 > - Where to find it: open the app, answer the short onboarding and tap "Keep my anchor scene" on the reveal screen. The subscription screen appears right after. The onboarding and the first Anchor Scene are free; the rest of the app requires an active trial or subscription.
-> - The subscription screen shows the plan name, the App Store price in the user's currency, the trial length, what happens after the trial, auto-renewal, how to cancel (Settings > your name > Subscriptions, at least 24 hours before renewal) and links to Restore purchases, Terms of Use and Privacy Policy, visible in every state. The (i) button explains how the trial works.
+> - The subscription screen shows the plan name, the App Store price in the user's currency, the trial length, what happens after the trial, auto-renewal, how to cancel (Settings > your name > Subscriptions, at least 24 hours before renewal) and links to Restore purchases, Terms of Use and Privacy Policy, visible in every state.
 > - No account or sign-in is needed. Please test with a Sandbox Apple Account. "Restore purchases" is on the subscription screen; Profile > "Manage subscription" opens Apple's subscription settings.
-> - Version 1.0.1 was free and had no purchases, so nobody loses anything they paid for. People updating from 1.0.1 see the same subscription screen, and their content stays saved on the device.
-> - Ongoing value: a new 7-day journey every week (one line, one affirmation and one small action per day) and the daily 7-minute session.
+> - The website and the Android app are free in this version and sell nothing.
 >
 > OTHER NOTES
-> - All personal content stays on the device. Optional cloud features (AI-written texts and the chosen neural voice) run only after an explicit adult consent inside the app; on iPhone the server also requires App Attest. Without consent, Celeste uses texts assembled on the device and the system voice.
-> - The 7-minute session uses guide audio bundled in the app (headphones recommended) and keeps the screen on while it plays.
-> - Microphone: only in the "Celeste Plan" practice, after a separate tap, for on-device recognition of two repetitions of the affirmation shown on screen. Audio and transcript are discarded.
-> - Wake-up: on iOS 26+ the app can schedule a wake-up through AlarmKit; reminders use local notifications.
-> - No ads, no tracking and no analytics SDKs. The only new SDK is RevenueCat, which receives an anonymous app user ID and the purchase history to confirm the subscription.
+> - All personal content stays on the device. Optional cloud features (AI-written texts and the chosen neural voice) run only after an explicit adult consent inside the app; on iPhone the server also requires App Attest.
+> - Wake-up: on iOS 26+ the app can schedule a wake-up through AlarmKit with a vision or affirmation, and the user can test it; reminders use local notifications.
+> - No ads, no tracking and no analytics SDKs. RevenueCat receives only an anonymous app user ID and the purchase history.
 > - Celeste makes no medical, financial or predictive claims; it does not replace therapy.
 >
 > Terms of Use: https://celeste-jet-two.vercel.app/terms

@@ -112,7 +112,7 @@ async function main() {
   assert.deepStrictEqual(entitlementFromCustomerInfo(infoWith(), 'constructor'), INACTIVE);
 
   // ── planFromPackage ─────────────────────────────────────────────────────────────────────────────
-  const pkgOf = ({ type = 'ANNUAL', identifier = '$rc_annual', priceString = 'R$ 99,90', introPrice = null, ...rest }) => ({
+  const pkgOf = ({ type = 'ANNUAL', identifier = '$rc_annual', priceString = 'US$ 49.99', introPrice = null, ...rest }) => ({
     identifier,
     packageType: type,
     product: { identifier: 'celeste_premium_annual', priceString, introPrice, ...rest },
@@ -121,7 +121,7 @@ async function main() {
 
   const annualDays = pkgOf({ introPrice: freeIntro('DAY', 7) });
   const annualPlan = planFromPackage(annualDays, true);
-  assert.deepStrictEqual(annualPlan, { id: '$rc_annual', period: 'year', priceString: 'R$ 99,90', trialDays: 7, pkg: annualDays });
+  assert.deepStrictEqual(annualPlan, { id: '$rc_annual', period: 'year', priceString: 'US$ 49.99', trialDays: 7, pkg: annualDays });
   assert.strictEqual(annualPlan.pkg, annualDays, 'o pacote original segue junto para a compra');
   assert.strictEqual(planFromPackage(pkgOf({ introPrice: freeIntro('WEEK', 1) }), true).trialDays, 7);
   assert.strictEqual(planFromPackage(pkgOf({ introPrice: freeIntro('MONTH', 1) }), true).trialDays, 30);
@@ -175,7 +175,7 @@ async function main() {
   };
   for (const lang of ['pt', 'en']) {
     const words = WORDS[lang];
-    for (const [priceString, period] of [['R$ 99,90', 'year'], ['US$ 6.99', 'month'], ['R$ 9,90', 'week']]) {
+    for (const [priceString, period] of [['US$ 49.99', 'year'], ['US$ 9.99', 'month'], ['R$ 1,23', 'week']]) {
       const withTrial = { id: 'x', period, priceString, trialDays: 7, pkg: {} };
       const text = paywallDisclosure(withTrial, lang);
       assert.ok(text.includes(words.days), `${lang}: dias do teste — ${text}`);
@@ -196,23 +196,23 @@ async function main() {
       semDigitosAlheios(plain, noTrial);
     }
     // outro número de dias vem do plano, não do texto
-    const three = paywallDisclosure({ id: 'x', period: 'year', priceString: 'R$ 99,90', trialDays: 3, pkg: {} }, lang);
+    const three = paywallDisclosure({ id: 'x', period: 'year', priceString: 'US$ 49.99', trialDays: 3, pkg: {} }, lang);
     assert.ok(/\b3\b/.test(three) && !/\b7\b/.test(three), `${lang}: dias vêm do plano — ${three}`);
   }
   assert.strictEqual(
-    paywallDisclosure({ period: 'year', priceString: 'R$ 99,90', trialDays: 7 }, 'pt'),
-    '7 dias grátis, depois R$ 99,90 por ano. Renova automaticamente até você cancelar. ' +
+    paywallDisclosure({ period: 'year', priceString: 'R$ 1,23', trialDays: 7 }, 'pt'),
+    '7 dias grátis, depois R$ 1,23 por ano. Renova automaticamente até você cancelar. ' +
       'Cancele quando quiser em Ajustes > seu nome > Assinaturas, até 24 h antes da renovação.'
   );
   // idioma desconhecido cai no inglês, como o resto do app
   assert.strictEqual(
-    paywallDisclosure({ period: 'month', priceString: '$6.99', trialDays: 0 }, 'fr'),
-    paywallDisclosure({ period: 'month', priceString: '$6.99', trialDays: 0 }, 'en')
+    paywallDisclosure({ period: 'month', priceString: 'US$ 9.99', trialDays: 0 }, 'fr'),
+    paywallDisclosure({ period: 'month', priceString: 'US$ 9.99', trialDays: 0 }, 'en')
   );
   assert.strictEqual(paywallDisclosure(null, 'pt'), '', 'sem plano não há linha (e nenhum preço inventado)');
   for (const period of ['other', undefined, 'lifetime', 'constructor']) {
     for (const lang of ['pt', 'en']) {
-      assert.strictEqual(paywallDisclosure({ period, priceString: 'R$ 99,90', trialDays: 7 }, lang), '', `período ${period}: sem linha vaga`);
+      assert.strictEqual(paywallDisclosure({ period, priceString: 'US$ 49.99', trialDays: 7 }, lang), '', `período ${period}: sem linha vaga`);
     }
   }
 
@@ -353,7 +353,7 @@ async function main() {
   const real = require('@revenuecat/purchases-typescript-internal');
   const KEY = `appl_${TWENTY}`;
   const ELIGIBLE = { status: real.INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_ELIGIBLE };
-  const monthly = pkgOf({ type: 'MONTHLY', identifier: '$rc_monthly', priceString: 'R$ 19,90', introPrice: freeIntro('DAY', 7) });
+  const monthly = pkgOf({ type: 'MONTHLY', identifier: '$rc_monthly', priceString: 'US$ 9.99', introPrice: freeIntro('DAY', 7) });
   monthly.product.identifier = 'celeste_premium_monthly';
   const activeInfo = infoWith(entitlement('premium'));
 
@@ -405,9 +405,9 @@ async function main() {
     const loaded = await service.loadPlans();
     assert.strictEqual(loaded.ok, true);
     assert.deepStrictEqual(loaded.plans.map(({ id, period, priceString, trialDays }) => ({ id, period, priceString, trialDays })), [
-      { id: '$rc_annual', period: 'year', priceString: 'R$ 99,90', trialDays: 7 },
+      { id: '$rc_annual', period: 'year', priceString: 'US$ 49.99', trialDays: 7 },
       // a loja diz que há teste, mas ela já usou: sem selo
-      { id: '$rc_monthly', period: 'month', priceString: 'R$ 19,90', trialDays: 0 },
+      { id: '$rc_monthly', period: 'month', priceString: 'US$ 9.99', trialDays: 0 },
     ]);
     assert.deepStrictEqual(calls[1], ['eligibility', ['celeste_premium_annual', 'celeste_premium_monthly']]);
     assert.deepStrictEqual(await service.buyPlan(loaded.plans[0]), { ok: true, active: true });
@@ -1194,8 +1194,39 @@ async function main() {
     assert.ok(/'\/terms'/.test(live), 'o envio confere /terms no ar');
   }
 
+  // ── 1.0.3 (30/11): preço novo sem resto do antigo ───────────────────────────────────────────────
+  // O preço vem da loja; nenhum texto, tela, página, ficha ou exemplo deste portão guarda o valor antigo
+  // (anual, mensal e os dois em reais). Os novos (US$ 49.99 / US$ 9.99) ficam só como exemplo, aqui.
+  {
+    const OLD_PRICE = /29[.,]99|6[.,]99|99[.,]90|19[.,]90/;
+    const TEXT = /\.(js|jsx|ts|tsx|mjs|cjs|json|html|css|md|txt|csv)$/;
+    const swept = [];
+    const stale = [];
+    const check = (relative) => {
+      swept.push(relative);
+      const match = OLD_PRICE.exec(read(relative));
+      if (match) stale.push(`${relative}: ${match[0]}`);
+    };
+    const walk = (dir) => {
+      for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
+        const relative = `${dir}/${entry.name}`;
+        if (entry.isDirectory()) walk(relative);
+        else if (TEXT.test(entry.name)) check(relative);
+      }
+    };
+    for (const dir of ['screens', 'components', 'constants', 'public', 'store-listing', 'utils', 'services', 'api']) walk(dir);
+    check('scripts/verificar-assinatura.js');
+    for (const file of ['store-listing/pt-BR/apple/description.txt', 'store-listing/en-US/apple/description.txt',
+      'store-listing/PREENCHER-APP-STORE-CONNECT.md', 'public/privacidade/index.html', 'constants/legal.js',
+      'screens/onboarding/SubscriptionPaywall.js']) {
+      assert.ok(swept.includes(file), `a varredura de preço passa por ${file}`);
+    }
+    assert.ok(swept.length > 150, `varredura de preço vazia demais (${swept.length} arquivos)`);
+    assert.deepStrictEqual(stale, [], 'preço antigo esquecido (o preço vem da loja)');
+  }
+
   finished = true;
-  console.log('assinatura (logica, fronteira, portao na raiz, previa, paywall e trava do build): ok');
+  console.log('assinatura (logica, fronteira, portao na raiz, previa, paywall, trava do build e preco antigo): ok');
 }
 
 main().catch((error) => {

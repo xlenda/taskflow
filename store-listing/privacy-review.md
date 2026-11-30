@@ -16,6 +16,10 @@ os contratos dos provedores e com a versao exata enviada para as lojas.
 | Espelho Vivo | cena anterior e progresso estruturado | backend Celeste e Anthropic; OpenAI somente como failover | criar novo capitulo | acao explicita; rastros completos ficam fora |
 | Pratica local | manifestacoes, sonhos e historico | aparelho | continuidade do produto | edicao, exclusao e reset local |
 | Plano Celeste | visão ou Cena-Âncora, imagem pessoal quando existente, afirmação escolhida e áudio temporário captado pelo microfone | tela do aparelho; ElevenLabs somente quando o consentimento de nuvem já estiver ativo; caso contrário, sintetizador do sistema ou navegador; reconhecedor no dispositivo quando suportado | apresentar e narrar a visão completa após toque, liberar e comparar duas repetições da afirmação e registrar a prática | imagem e texto visíveis; narração iniciada somente por toque; microfone separado e explícito; áudio/transcrição da leitura descartados; conclusão manual acessível |
+| Check-in da sessão diária (1.0.3) | texto da resposta depois da sessão, escrito ou ditado, até 600 caracteres; os 30 mais recentes no aparelho | aparelho; com consentimento, o mais recente vai ao backend Celeste e à Anthropic (OpenAI como failover), com respostas do questionário reduzidas, desejo, título da cena, tema e dia da jornada e as 6 últimas afirmações | escrever a próxima sessão diária | controle único de nuvem com confirmação adulta; o servidor não guarda nem registra o check-in; sem consentimento, modelos locais no aparelho |
+| Voz do check-in (1.0.3) | áudio do microfone, até 60 s, depois de um toque | reconhecedor no dispositivo (iPhone e Android); no site, reconhecedor do navegador | transcrever a resposta para o campo de texto | microfone só por toque; áudio nunca guardado nem enviado pela Celeste; texto editável antes de enviar; sem permissão, resposta escrita |
+| Voz pessoal da sessão diária (1.0.3) | textos pessoais da próxima sessão (fala sobre a última resposta, três afirmações, fechamento) | backend Celeste e ElevenLabs, logo depois do check-in | deixar o áudio da próxima sessão pronto no aparelho | mesmo controle de nuvem; sem ele, voz do aparelho; falas fixas do guia e música embutidas, sem rede |
+| Áudio em segundo plano (1.0.3) | nenhum dado | aparelho (`UIBackgroundModes: audio` no iPhone; `AudioControlsService` no Android) | a sessão de 7 minutos segue com a tela bloqueada | só durante a sessão; no fim volta o modo comum; tocar e pausar na tela bloqueada |
 | Comunidade | rascunho escolhido | local hoje; Supabase planejado | envio moderado futuro | nao anunciar como publico nesta versao |
 | Denuncia de IA | somente saída gerada ou referência visual, motivo, nota opcional e metadados mínimos | gateway Celeste e Supabase | análise de segurança/moderação | identificador pseudônimo antiabuso; retenção máxima de 180 dias; exclusão no Perfil enquanto a sessão local existir |
 | Backup pessoal | prática e rascunhos locais da Comunidade | destino escolhido pela pessoa | cópia pessoal | JSON legível sem criptografia; share sheet no app e download na web; exclui denúncias, consentimentos, notificações e arquivos de imagem |
@@ -33,6 +37,12 @@ os contratos dos provedores e com a versao exata enviada para as lojas.
   por isso "não vinculado". Conferir no binário final que nenhum outro dado de
   compra sai do aparelho.
 - Conteudo do usuario enviado para gerar cenas, sonhos e voz.
+- Check-in (1.0.3): o texto só sai do aparelho com o consentimento e entra em
+  **Conteúdo do usuário → Outro conteúdo do usuário** (já marcado). O áudio do
+  ditado não sai do iPhone (reconhecimento no dispositivo): continua **Áudio não
+  coletado**, a provar no build assinado como o do Plano Celeste. No site, o
+  reconhecedor do navegador pode tratar o áudio pelas regras do fornecedor do
+  navegador; a política já diz isso.
 - Nome e dados de perfil que permanecem locais versus campos realmente enviados.
   No Android (desde 21/10), nome, cidade, estado civil, trabalho e as respostas
   livres selecionadas saem do aparelho, depois do consentimento, para os textos
@@ -87,6 +97,9 @@ os contratos dos provedores e com a versao exata enviada para as lojas.
 - testar o sintetizador com e sem rede, voz instalada/indisponível e, no iPhone,
   com o modo silencioso; inspecionar o tráfego antes de concluir que o TTS não
   transmite texto;
+- testar no iPhone físico (1.0.3) a sessão com a tela bloqueada e em segundo
+  plano, a volta ao modo de áudio comum no fim, e o check-in por voz com e sem
+  permissão, conferindo no tráfego que só o texto sai (e só com consentimento);
 - preencher App Privacy e Data Safety a partir do binario final;
 - se Comunidade for ativada, publicar regras, moderacao, denuncia e bloqueio;
 - se contas forem ativadas, oferecer exclusao dentro do app e pela web.

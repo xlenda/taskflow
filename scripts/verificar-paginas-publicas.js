@@ -288,6 +288,38 @@ for (const [label, text, required] of [
     `${label}: ainda diz que voz e textos da nuvem são só do Android`
   );
 }
+// 1.0.3 (30/11, spec 14): o check-in da sessão diária. Site e app dizem a mesma coisa nos dois idiomas: o texto
+// fica no aparelho; com o consentimento, o último vai pelo servidor à Anthropic (OpenAI de reserva) para escrever a
+// próxima sessão, sem ficar guardado lá; os trechos pessoais da próxima sessão vão à ElevenLabs; sem ele, nada sai.
+const CHECKIN_CLAIMS = {
+  pt: [
+    'O texto do check-in fica guardado no aparelho',
+    'o check-in mais recente (até 600 caracteres)',
+    'até a Anthropic, com a OpenAI como alternativa, para escrever a próxima sessão',
+    'não guarda nem registra o conteúdo do check-in',
+    'seguem para a ElevenLabs logo depois do check-in',
+    'Sem o consentimento, nada sai do aparelho',
+  ],
+  en: [
+    'The check-in text is stored on the device',
+    'the latest check-in (up to 600 characters)',
+    'to Anthropic, with OpenAI as failover, to write the next session',
+    'does not store or log the check-in content',
+    'go to ElevenLabs right after the check-in',
+    'Without consent, nothing leaves the device',
+  ],
+};
+for (const [label, text, lang] of [
+  ['privacidade PT', oneLine(privacyPt), 'pt'],
+  ['privacy EN', oneLine(privacyEn), 'en'],
+  ['constants/legal.js (pt)', legalText, 'pt'],
+  ['constants/legal.js (en)', legalText, 'en'],
+]) {
+  for (const sentence of CHECKIN_CLAIMS[lang]) {
+    assert(text.includes(sentence), `${label}: check-in da sessão diária não declarado: ${sentence}`);
+  }
+}
+
 assert(
   oneLine(privacyPt).includes('quando você troca o idioma do app, a cena que vai ser traduzida (a escrita pela IA ou, se a IA não chegou a reescrevê-la, a montada no aparelho com as suas respostas) é enviada') &&
     oneLine(privacyPt).includes('a frase de identidade e o passo da ponte para hoje e os rótulos das respostas usadas nela') &&

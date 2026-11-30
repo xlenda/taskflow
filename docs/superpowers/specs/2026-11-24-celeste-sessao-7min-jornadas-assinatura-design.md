@@ -1,5 +1,7 @@
 # Celeste — Sessão de 7 minutos, Jornadas semanais e Assinatura no iPhone (24/11/2026)
 
+> Histórico: preço, sessão e privacidade mudaram na 1.0.3 — ver a spec de 30/11 (`docs/superpowers/specs/2026-11-30-celeste-sessao-diaria-103-design.md`).
+
 ## 1. Intenção e porquê
 
 A Celeste 1.0.1 está na App Store de graça e não tem motivo forte para alguém voltar todo dia nem para pagar.

@@ -1,5 +1,7 @@
 # Sessão de 7 minutos, Jornadas semanais e Assinatura no iPhone — plano
 
+> Histórico: preço, sessão e privacidade mudaram na 1.0.3 — ver a spec de 30/11 (`docs/superpowers/specs/2026-11-30-celeste-sessao-diaria-103-design.md`).
+
 > **Para quem executa:** SUB-SKILL OBRIGATÓRIA: superpowers:subagent-driven-development (recomendada) ou
 > superpowers:executing-plans, tarefa por tarefa. Os passos usam caixas (`- [ ]`).
 

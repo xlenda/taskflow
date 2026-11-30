@@ -4,7 +4,7 @@ Celeste transforma seus desejos, sonhos e palavras em uma prática pessoal de ma
 
 UMA SESSÃO DE 7 MINUTOS, UM TOQUE
 
-Coloque o fone e toque uma vez. A Celeste conduz um minuto de respiração, o seu desejo, a sua Cena-Âncora, três das suas afirmações (diferentes a cada dia) e o passo de hoje da jornada da semana. Pausas em silêncio dão tempo para ficar na cena. No fim, um toque registra o seu dia.
+Coloque o fone e toque uma vez. Com música suave do começo ao fim, a Celeste conduz a respiração, o seu desejo, a sua Cena-Âncora, uma visualização guiada, três afirmações feitas para você e o passo de hoje. A sessão segue sozinha, sem toques no meio, mesmo com a tela bloqueada. No fim, conte como foi, falando ou escrevendo: a próxima sessão nasce da sua resposta.
 
 UMA JORNADA NOVA TODA SEMANA
 
@@ -16,7 +16,7 @@ Conte o que deseja, o que importa e como imagina esse futuro. A Celeste combina 
 
 OUÇA NA VOZ QUE COMBINA COM VOCÊ
 
-Escolha o estilo de voz para narrar suas cenas e afirmações. A reprodução começa quando você toca em ouvir, e a mesma escolha acompanha seu conteúdo pessoal.
+Escolha o estilo de voz para narrar suas cenas e afirmações; a mesma escolha acompanha seu conteúdo pessoal.
 
 UM RITUAL QUE CABE NO SEU DIA
 
@@ -32,11 +32,11 @@ Conte um sonho, registre como acordou e escolha o que ele significa para você. 
 
 ACORDE COM AS SUAS PALAVRAS
 
-Monte a sequência que você quer ouvir ao acordar: sua Cena-Âncora, visões e afirmações, na ordem que preferir. No iPhone com iOS 26 ou mais recente, a Celeste pode tocar a sua afirmação como despertador.
+Monte a sequência que você quer ouvir ao acordar: sua Cena-Âncora, visões e afirmações, na ordem que preferir. No iPhone com iOS 26 ou mais recente, a Celeste pode tocar a sua visão ou afirmação como despertador, e você pode testar o despertador antes.
 
 COM A CELESTE, VOCÊ PODE:
 
-- fazer uma sessão guiada de 7 minutos com fone;
+- fazer uma sessão guiada de 7 minutos com música, nova a cada resposta;
 - começar uma jornada nova de 7 dias toda semana;
 - criar Cena-Âncora, história e afirmação personalizadas;
 - ouvir seu conteúdo na voz escolhida;

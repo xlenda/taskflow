@@ -357,6 +357,41 @@ for (const filename of displayFiles) {
 
 assert.ok(personalNarrationSurfaces >= 6, 'Privacy gate did not find every personal neural playback surface');
 
+// 1.0.3 (30/11, spec 14): the session check-in can be dictated and the session plays in the background. The app's
+// policy and both public pages say: the microphone starts on a tap, speech is transcribed on the device (browser on
+// the website), Celeste never keeps or sends the audio, and background audio exists only during the session. None
+// still says the microphone serves only the Celeste Plan repetitions.
+{
+  const oneLine = (text) => text.replace(/\s+/g, ' ');
+  const legalText = oneLine(legalSource.replace(/\\'/g, "'"));
+  const voiceClaims = {
+    pt: [
+      'o microfone só começa depois de um toque, por até 60 segundos',
+      'a fala é transcrita no próprio aparelho',
+      'no site, o reconhecimento é do navegador',
+      'nunca guarda nem envia o áudio do microfone',
+      'Isso vale só para a sessão',
+    ],
+    en: [
+      'the microphone starts only after a tap, for up to 60 seconds',
+      'your speech is transcribed on the device',
+      'on the website, recognition is provided by the browser',
+      'never stores or sends the microphone audio',
+      'This applies only to the session',
+    ],
+  };
+  for (const [label, text, lang] of [
+    ['public/privacidade', oneLine(read('public/privacidade/index.html')), 'pt'],
+    ['public/privacy', oneLine(read('public/privacy/index.html')), 'en'],
+    ['constants/legal.js (pt)', legalText, 'pt'],
+    ['constants/legal.js (en)', legalText, 'en'],
+  ]) {
+    for (const claim of voiceClaims[lang]) assert.ok(text.includes(claim), `${label}: check-in voice or background audio not disclosed: ${claim}`);
+    assert.doesNotMatch(text, /usada somente para essa etapa, e|used only for this step, and/,
+      `${label}: still says the microphone serves only the Celeste Plan repetitions`);
+  }
+}
+
 process.stdout.write(
   `Voice privacy: ${personalNarrationSurfaces} consent-aware neural surfaces; secrets stay server-side\n`
 );

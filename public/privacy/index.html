@@ -23,13 +23,13 @@
 
       <main id="content">
         <header class="hero">
-          <p class="eyebrow">Public document · version 1.10.0</p>
+          <p class="eyebrow">Public document · version 1.11.0</p>
           <h1>Privacy policy</h1>
           <p class="lead">
             This policy explains how Celeste handles data on its website and in the
             application identified by package <code>com.celesteapp.affirmations</code>.
           </p>
-          <p class="updated">Updated November 24, 2026.</p>
+          <p class="updated">Updated November 30, 2026.</p>
         </header>
 
         <div class="content">
@@ -69,6 +69,10 @@
               <li>manifestations, personal scenes, affirmations, dreams, private traces and earlier chapters;</li>
               <li>favorites, practice history, streak and completed daily bridges;</li>
               <li>
+                the answers you give after each daily session (the check-in, spoken or typed): only
+                the 30 most recent are kept, and only on the device;
+              </li>
+              <li>
                 on a compatible iPhone, the time and audio for the personal alarm content selected
                 — an affirmation, vision, Anchor Scene, dream phrase or personal phrase; on Android,
                 ordinary reminder times and days; the vision or Anchor Scene and affirmation
@@ -88,8 +92,8 @@
             <p>
               Celeste uses its backend as an intermediary and reduces each request to the content
               needed for the chosen feature. After onboarding, one adult control in Profile allows
-              or prevents new optional requests for scenes, dreams, images, translations and neural
-              narration. In the iPhone and Android apps, that control enables neural narration, the
+              or prevents new optional requests for scenes, the daily session, dreams, images,
+              translations and neural narration. In the iPhone and Android apps, that control enables neural narration, the
               AI-written Anchor Scene, visions and affirmations, and the translation of the scene when
               you change the language; cloud images, dreams and the Living Mirror remain website-only.
             </p>
@@ -103,8 +107,8 @@
               <div class="processor">
                 <strong>Anthropic</strong>
                 Receives selected answers and minimized context to generate personal scenes, the
-                visions and affirmations for the six areas and Living Mirror chapters when that
-                feature is authorized.
+                visions and affirmations for the six areas, Living Mirror chapters and the texts of the
+                next daily session from the latest check-in, when that feature is authorized.
               </div>
               <div class="processor">
                 <strong>OpenAI</strong>
@@ -119,7 +123,8 @@
               </div>
               <div class="processor">
                 <strong>ElevenLabs</strong>
-                Receives the final text and selected narrator to produce requested narration.
+                Receives the final text and selected narrator to produce requested narration and the
+                personal parts of the next daily session.
               </div>
               <div class="processor">
                 <strong>Vercel and BotID</strong>
@@ -215,6 +220,29 @@
               provider retention follows the notice in section 5. Every screen that shows these texts
               in full offers <strong>Report this AI content</strong>.
             </p>
+            <h3 id="check-in">Daily session and check-in</h3>
+            <p>
+              After each daily session, you say how it went, by speaking or typing: this is the
+              check-in. The check-in text is stored on the device, keeping at most the 30 most recent,
+              and is not stored on Celeste's server. With the same adult consent that enables AI-written
+              texts, the latest check-in (up to 600 characters) goes through Celeste's backend, with the
+              anonymous technical session and the same abuse protections as the other AI-written texts,
+              to Anthropic, with OpenAI as failover, to write the next session, together with the
+              onboarding answers minimized as described above, the desire and the scene title, the
+              theme and day of the weekly journey, and the last six affirmations used. The backend does
+              not store or log the check-in content; provider retention follows the notice in section
+              5. Without consent, nothing leaves the device: the next session is assembled on the
+              device from built-in templates and the words of the check-in.
+            </p>
+            <p>
+              With the same consent, the personal parts of the next session (the words about your last
+              answer, the three affirmations and the closing) go to ElevenLabs right after the
+              check-in, through the narration path described above, so the audio is already on the
+              device the next day. The fixed lines of the session and its music come inside the app and
+              make no cloud request. Without consent, those fixed lines play the same way and the
+              personal parts are read by the device's own voice. Check-in dictation and background
+              audio are covered in section 4.
+            </p>
             <h3>AI-content reports</h3>
             <p>
               When <strong>Report this AI content</strong> is used, Celeste sends to Supabase only
@@ -270,8 +298,8 @@
                 memorization is not required. The microphone starts only
                 after another tap, and the affirmation is matched locally twice, with
                 <strong>1/2</strong> and <strong>2/2</strong> progress. Microphone permission is used
-                only for this step, and the app accepts only on-device recognition when the device
-                and language support it. If they do not, permission is denied, or speech is not
+                only for this step and for dictating the daily-session check-in (below), and the app
+                accepts only on-device recognition when the device and language support it. If they do not, permission is denied, or speech is not
                 recognized, an accessible manual completion option is available.
               </li>
               <li>
@@ -280,6 +308,21 @@
                 minimal on-device receipt such as day, time slot, method and matching score,
                 without the recognized text. This does not describe processing by the output
                 speech-synthesis provider identified above.
+              </li>
+              <li>
+                If you answer the daily-session check-in by speaking, the microphone starts only after
+                a tap, for up to 60 seconds. On iPhone and Android your speech is transcribed on the
+                device (on-device recognition only); on the website, recognition is provided by the
+                browser and may follow that provider's rules. The transcript lands in the text field,
+                where you can correct it before sending. If permission is denied or on-device
+                recognition is not available, you answer by typing. Celeste never stores or sends the
+                microphone audio.
+              </li>
+              <li>
+                During the 7-minute daily session, the music and the voice keep playing with the screen
+                locked or the app in the background, and the lock screen shows play and pause controls.
+                This applies only to the session: when it ends or you leave it, the app returns to its
+                usual audio mode, and other narration in the app does not play in the background.
               </li>
               <li>
                 In the installed app, Celeste may request notification access. Only on a compatible

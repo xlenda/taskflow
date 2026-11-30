@@ -23,13 +23,13 @@
 
       <main id="conteudo">
         <header class="hero">
-          <p class="eyebrow">Documento público · versão 1.10.0</p>
+          <p class="eyebrow">Documento público · versão 1.11.0</p>
           <h1>Política de privacidade</h1>
           <p class="lead">
             Esta política descreve como a Celeste trata dados no site e no aplicativo
             identificado pelo pacote <code>com.celesteapp.affirmations</code>.
           </p>
-          <p class="updated">Atualizada em 24 de novembro de 2026.</p>
+          <p class="updated">Atualizada em 30 de novembro de 2026.</p>
         </header>
 
         <div class="content">
@@ -69,6 +69,10 @@
               <li>manifestações, cenas pessoais, afirmações, sonhos, rastros privados e capítulos anteriores;</li>
               <li>favoritos, histórico de práticas, sequência e pontes diárias concluídas;</li>
               <li>
+                as respostas que você dá depois de cada sessão diária (o check-in, falado ou
+                escrito): só as 30 mais recentes ficam guardadas, e só no aparelho;
+              </li>
+              <li>
                 no iPhone compatível, horário e áudio do conteúdo pessoal escolhido para o
                 despertador — afirmação, visão, Cena-Âncora, frase de sonho ou frase própria; no
                 Android, horários e dias de lembretes comuns; visão ou Cena-Âncora e afirmação
@@ -90,7 +94,7 @@
               A Celeste usa seu próprio backend como intermediário e reduz cada pedido ao
               conteúdo necessário para a função escolhida. Depois do questionário, um único
               controle adulto no Perfil autoriza ou impede novas solicitações opcionais de cena,
-              sonho, imagem, tradução e narração neural. Nos aplicativos de iPhone e Android, esse
+              sessão diária, sonho, imagem, tradução e narração neural. Nos aplicativos de iPhone e Android, esse
               controle libera a narração neural, os textos escritos com IA da Cena-Âncora, das visões
               e das afirmações e a tradução da cena quando você troca o idioma; imagem, sonho e
               Espelho Vivo em nuvem ficam apenas no site.
@@ -105,8 +109,8 @@
               <div class="processor">
                 <strong>Anthropic</strong>
                 Recebe respostas selecionadas e contexto reduzido para gerar cenas pessoais, as
-                visões e afirmações das seis áreas e capítulos do Espelho Vivo quando essa função é
-                autorizada.
+                visões e afirmações das seis áreas, capítulos do Espelho Vivo e os textos da próxima
+                sessão diária a partir do check-in mais recente, quando essa função é autorizada.
               </div>
               <div class="processor">
                 <strong>OpenAI</strong>
@@ -122,7 +126,8 @@
               </div>
               <div class="processor">
                 <strong>ElevenLabs</strong>
-                Recebe o texto final e o narrador escolhido para produzir a narração solicitada.
+                Recebe o texto final e o narrador escolhido para produzir a narração solicitada e
+                os trechos pessoais da próxima sessão diária.
               </div>
               <div class="processor">
                 <strong>Vercel e BotID</strong>
@@ -219,6 +224,29 @@
               pessoal; os prazos dos fornecedores seguem o aviso da seção 5. Toda tela que mostra
               esses textos por inteiro oferece <strong>Denunciar este conteúdo de IA</strong>.
             </p>
+            <h3 id="check-in">Sessão diária e check-in</h3>
+            <p>
+              Depois de cada sessão diária, você conta como foi, falando ou escrevendo: é o check-in.
+              O texto do check-in fica guardado no aparelho, com no máximo os 30 mais recentes, e não
+              é guardado no servidor da Celeste. Com o mesmo consentimento adulto que libera os textos
+              com IA, o check-in mais recente (até 600 caracteres) segue pelo backend da Celeste, com a
+              sessão técnica anônima e as mesmas proteções contra abuso dos outros textos com IA, até a
+              Anthropic, com a OpenAI como alternativa, para escrever a próxima sessão, junto com as
+              respostas do questionário reduzidas como descrito acima, o desejo e o título da cena, o
+              tema e o dia da jornada da semana e as seis últimas afirmações usadas. O backend não
+              guarda nem registra o conteúdo do check-in; os prazos dos fornecedores seguem o aviso da
+              seção 5. Sem o consentimento, nada sai do aparelho: a próxima sessão é montada no próprio
+              aparelho com modelos prontos e as palavras do check-in.
+            </p>
+            <p>
+              Com o mesmo consentimento, os trechos pessoais da próxima sessão (as palavras sobre a sua
+              última resposta, as três afirmações e o fechamento) seguem para a ElevenLabs logo depois
+              do check-in, pelo caminho da narração descrito acima, para que o áudio já esteja no
+              aparelho no dia seguinte. As falas fixas da sessão e a música vêm dentro do app e não
+              fazem nenhum pedido à nuvem. Sem o consentimento, essas falas fixas tocam do mesmo jeito e
+              os trechos pessoais são lidos pela voz do próprio aparelho. A voz do check-in e o áudio em
+              segundo plano estão na seção 4.
+            </p>
             <h3>Denúncia de conteúdo de IA</h3>
             <p>
               Ao usar <strong>Denunciar este conteúdo de IA</strong>, a Celeste envia ao Supabase
@@ -275,8 +303,8 @@
                 não é necessário decorá-la. O microfone só começa após
                 outro toque e a afirmação é comparada localmente duas vezes, com progresso
                 <strong>1/2</strong> e <strong>2/2</strong>. A permissão de microfone é usada somente
-                para essa etapa, e o app aceita apenas reconhecimento no dispositivo quando o
-                aparelho e o idioma oferecem suporte. Se não oferecem, se a permissão for negada ou
+                para essa etapa e para ditar o check-in da sessão diária (abaixo), e o app aceita
+                apenas reconhecimento no dispositivo quando o aparelho e o idioma oferecem suporte. Se não oferecem, se a permissão for negada ou
                 se a leitura não for reconhecida, há uma conclusão manual acessível.
               </li>
               <li>
@@ -285,6 +313,21 @@
                 aparelho somente um recibo mínimo, como dia, horário, forma de conclusão e pontuação
                 de correspondência, sem o texto reconhecido. Isso não descreve o tratamento feito
                 pelo fornecedor do sintetizador de saída, informado acima.
+              </li>
+              <li>
+                Se você responder ao check-in da sessão diária falando, o microfone só começa depois
+                de um toque, por até 60 segundos. No iPhone e no Android, a fala é transcrita no
+                próprio aparelho (só reconhecimento no dispositivo); no site, o reconhecimento é do
+                navegador e pode seguir as regras desse fornecedor. A transcrição cai no campo de
+                texto, onde você pode corrigi-la antes de enviar. Se a permissão for negada ou o
+                reconhecimento no dispositivo não estiver disponível, você responde escrevendo. A
+                Celeste nunca guarda nem envia o áudio do microfone.
+              </li>
+              <li>
+                Durante a sessão diária de 7 minutos, a música e a voz continuam tocando com a tela
+                bloqueada ou com o app em segundo plano, e a tela bloqueada mostra o controle de tocar
+                e pausar. Isso vale só para a sessão: quando ela termina ou você sai dela, o app volta
+                ao modo de áudio de sempre, e as outras narrações do app não tocam em segundo plano.
               </li>
               <li>
                 No aplicativo instalado, a Celeste pode pedir acesso a notificações. Somente em um
