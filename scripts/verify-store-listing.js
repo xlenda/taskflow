@@ -343,8 +343,6 @@ if (appConfig.expo.android?.allowBackup !== false) {
   fail('Android backups must be disabled for local private app data');
 }
 const blockedAndroidPermissions = [
-  'android.permission.FOREGROUND_SERVICE',
-  'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
   'android.permission.READ_EXTERNAL_STORAGE',
   'android.permission.SCHEDULE_EXACT_ALARM',
   'android.permission.SYSTEM_ALERT_WINDOW',
@@ -354,6 +352,17 @@ const blockedAndroidPermissions = [
 for (const permission of blockedAndroidPermissions) {
   if (!appConfig.expo.android?.blockedPermissions?.includes(permission)) {
     fail(`unused Android permission must be blocked: ${permission}`);
+  }
+}
+// 1.0.3: the daily session keeps playing with the screen locked. expo-audio's media service needs exactly these two;
+// they come only from the plugin (the explicit allowlist below stays RECORD_AUDIO alone).
+const sessionPlaybackPermissions = [
+  'android.permission.FOREGROUND_SERVICE',
+  'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
+];
+for (const permission of sessionPlaybackPermissions) {
+  if (appConfig.expo.android?.blockedPermissions?.includes(permission)) {
+    fail(`${permission} must not be blocked: the daily session's background playback (expo-audio AudioControlsService) needs it`);
   }
 }
 const allowedAndroidPermissions = appConfig.expo.android?.permissions;
@@ -380,9 +389,25 @@ if (
   microphoneDisclosure.length < 80 ||
   microphoneDisclosure.length > 320 ||
   audioPlugin[1]?.recordAudioAndroid !== false ||
-  audioPlugin[1]?.enableBackgroundPlayback !== false
+  audioPlugin[1]?.enableBackgroundRecording === true ||
+  audioPlugin[1]?.enableBackgroundPlayback !== true
 ) {
-  fail('expo-audio must describe the tap-triggered two-repeat practice and disable recording/background playback outside that foreground flow');
+  fail('expo-audio must describe the tap-triggered two-repeat practice, never record in the background, and enable background playback (used only by the daily session)');
+}
+// Background playback is only the session's: the usual narration mode never plays in the background and the one
+// mode that does is the session's (switched back to the usual one when the session's music bed is freed).
+const narrationContext = readRoot('context/NarrationContext.js');
+const narrationMode = /const NARRATION_AUDIO_MODE = Object\.freeze\(\{([\s\S]*?)\}\);/.exec(narrationContext);
+if (!narrationMode || !/shouldPlayInBackground:\s*false/.test(narrationMode[1])) {
+  fail('the usual narration audio mode (NARRATION_AUDIO_MODE) must not play in the background');
+}
+if (
+  (narrationContext.match(/shouldPlayInBackground:\s*true/g) || []).length !== 1 ||
+  !narrationContext.includes(
+    'const SESSION_AUDIO_MODE = Object.freeze({ ...NARRATION_AUDIO_MODE, shouldPlayInBackground: true });'
+  )
+) {
+  fail('only the daily session mode (SESSION_AUDIO_MODE) may turn background playback on');
 }
 if (microphoneDisclosure !== appConfig.expo.ios?.infoPlist?.NSMicrophoneUsageDescription) {
   fail('expo-audio and iOS microphone disclosures must describe the same restricted practice');
@@ -808,16 +833,60 @@ try {
   fail(`submission-readiness.json is invalid: ${error.message}`);
 }
 
-warnings.forEach((message) => console.warn(`WARN: ${message}`));
-if (failures.length) {
-  console.error(`\nStore listing verification failed (${failures.length}):`);
-  failures.forEach((message) => console.error(`- ${message}`));
-  process.exit(1);
+// What the store binaries really get from app.json + the installed config plugins (mods evaluated in memory, nothing
+// written): iOS UIBackgroundModes exactly ['audio']; Android keeps the two media-service permissions and declares
+// expo-audio's AudioControlsService as a mediaPlayback foreground service, with no background recording.
+async function checkNativeBackgroundAudio() {
+  const { getPrebuildConfigAsync } = require('@expo/prebuild-config');
+  const { compileModsAsync } = require('@expo/config-plugins');
+  const evaluated = async (platform) => {
+    const { exp } = await getPrebuildConfigAsync(ROOT, { platforms: [platform] });
+    return compileModsAsync(exp, { projectRoot: ROOT, introspect: true, platforms: [platform], assertMissingModProviders: false });
+  };
+  try {
+    const ios = await evaluated('ios');
+    const backgroundModes = ios._internal?.modResults?.ios?.infoPlist?.UIBackgroundModes;
+    if (JSON.stringify(backgroundModes) !== JSON.stringify(['audio'])) {
+      fail(`iOS UIBackgroundModes must be exactly ["audio"] (daily session), got ${JSON.stringify(backgroundModes)}`);
+    }
+    const android = await evaluated('android');
+    const manifest = android._internal?.modResults?.android?.manifest?.manifest || {};
+    const permissions = new Map(
+      (manifest['uses-permission'] || []).map((entry) => [entry.$['android:name'], entry.$['tools:node'] || 'keep'])
+    );
+    for (const permission of sessionPlaybackPermissions) {
+      if (permissions.get(permission) !== 'keep') fail(`Android manifest must keep ${permission} for the daily session`);
+    }
+    for (const permission of [...blockedAndroidPermissions, 'android.permission.FOREGROUND_SERVICE_MICROPHONE']) {
+      if (permissions.has(permission) && permissions.get(permission) !== 'remove') {
+        fail(`Android manifest must not grant ${permission}`);
+      }
+    }
+    const services = ((manifest.application || [])[0]?.service || []).map((service) => service.$ || {});
+    const playback = services.find((service) => service['android:name'] === 'expo.modules.audio.service.AudioControlsService');
+    if (!playback || playback['android:foregroundServiceType'] !== 'mediaPlayback' || playback['android:exported'] !== 'false') {
+      fail('Android manifest must declare expo-audio AudioControlsService (mediaPlayback, not exported) for the daily session');
+    }
+    if (services.some((service) => service['android:name'] === 'expo.modules.audio.service.AudioRecordingService')) {
+      fail('Android manifest must not declare background recording (AudioRecordingService)');
+    }
+  } catch (error) {
+    fail(`native background-audio config could not be evaluated: ${error.message}`);
+  }
 }
-console.log(
-  submissionMode
-    ? '\nStore listing package is ready for submission.'
-    : warnings.length
-    ? '\nStore listing draft passed; resolve the warnings before submission.'
-    : '\nStore listing metadata and assets are valid.'
-);
+
+checkNativeBackgroundAudio().then(() => {
+  warnings.forEach((message) => console.warn(`WARN: ${message}`));
+  if (failures.length) {
+    console.error(`\nStore listing verification failed (${failures.length}):`);
+    failures.forEach((message) => console.error(`- ${message}`));
+    process.exit(1);
+  }
+  console.log(
+    submissionMode
+      ? '\nStore listing package is ready for submission.'
+      : warnings.length
+      ? '\nStore listing draft passed; resolve the warnings before submission.'
+      : '\nStore listing metadata and assets are valid.'
+  );
+});

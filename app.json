@@ -36,8 +36,6 @@
       },
       "allowBackup": false,
       "blockedPermissions": [
-        "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.SCHEDULE_EXACT_ALARM",
         "android.permission.SYSTEM_ALERT_WINDOW",
@@ -54,7 +52,7 @@
       [
         "expo-audio",
         {
-          "enableBackgroundPlayback": false,
+          "enableBackgroundPlayback": true,
           "microphonePermission": "Celeste uses the microphone only when you tap to check two repetitions of the affirmation shown on the screen. The audio is not stored.",
           "recordAudioAndroid": false
         }

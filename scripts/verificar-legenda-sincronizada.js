@@ -400,6 +400,9 @@ async function main() {
       './celesteApiSession': { celestePaidApiHeaders: async () => ({ Authorization: 'Bearer sessao' }) },
       '../constants/narrators': { narratorPreviewUrl: () => null },
       '../constants/sessionAudio': { sessionClipModule: () => null },
+      // the session's music bed (MP3 requires) and its volume: not exercised here
+      '../constants/sessionMusic': { SESSION_TRACKS: {}, SESSION_TRACK_SECONDS: 540 },
+      '../utils/sessionTimeline': { BED_VOLUME: 0.28 },
       './narrationAudioStorage': {
         acquireNarrationAudio: async () => null,
         clearNarrationAudioStorage: async () => true,

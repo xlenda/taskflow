@@ -8,14 +8,17 @@ import React, {
   useState,
 } from 'react';
 import { Platform } from 'react-native';
+import { Asset } from 'expo-asset';
 import { File, Paths } from 'expo-file-system';
 import {
+  createAudioPlayer,
   setAudioModeAsync,
   useAudioPlayer,
   useAudioPlayerStatus,
 } from 'expo-audio';
 import * as Speech from 'expo-speech';
 
+import { SESSION_TRACKS, SESSION_TRACK_SECONDS } from '../constants/sessionMusic';
 import {
   audioKindOf,
   clearNarrationAudioMemoryCache,
@@ -24,6 +27,7 @@ import {
   splitNarrationText,
 } from '../services/generateNarrationAudio';
 import { CHARS_PER_SECOND, letterTimesFromWav, lettersSpoken } from '../utils/captionProgress';
+import { BED_VOLUME } from '../utils/sessionTimeline';
 
 const NarrationCtx = createContext(null);
 let nativeFileSequence = 0;
@@ -48,30 +52,53 @@ const NARRATION_AUDIO_MODE = Object.freeze({
   shouldRouteThroughEarpiece: false,
 });
 
+// Daily session (spec 6): a 540 s music bed in a player of its own is the session's clock and keeps the audio session
+// alive with the screen locked. Only the bed turns background playback on; freeing it gives NARRATION_AUDIO_MODE back,
+// so the rest of the narration never plays in the background.
+const SESSION_AUDIO_MODE = Object.freeze({ ...NARRATION_AUDIO_MODE, shouldPlayInBackground: true });
+// Nothing personal on the lock screen (no text, no scene photo; the privacy page promises nothing there): the title
+// Celeste and play/pause only (no seek, no scrubbing the session's clock).
+const LOCK_SCREEN_METADATA = Object.freeze({ title: 'Celeste' });
+const LOCK_SCREEN_OPTIONS = Object.freeze({ showSeekForward: false, showSeekBackward: false, isLiveStream: true });
+const IDLE_SESSION_BED = Object.freeze({ active: false, playing: false, seconds: 0 });
+
 export const NARRATION_PLAYBACK_RATES = Object.freeze([0.75, 1, 1.25, 1.5]);
+
+// The native audio mode last asked for wins: inside the session it is SESSION_AUDIO_MODE and a narration starting then
+// reuses it instead of switching background playback off. The native call goes out now (the executor runs at once),
+// before a play() that follows in the same tap.
+function setNativeAudioMode(mode, setMode = setAudioModeAsync) {
+  const promise = new Promise((resolve) => resolve(setMode(mode)))
+    .then(() => true)
+    .catch(() => {
+      // A later playback can retry a transient native audio-session failure.
+      if (narrationAudioModePromise === promise) narrationAudioModePromise = null;
+      return false;
+    });
+  narrationAudioModePromise = promise;
+  return promise;
+}
 
 function configureNarrationAudioMode(
   setMode = setAudioModeAsync,
   platform = Platform.OS
 ) {
   if (platform === 'web') return Promise.resolve(true);
-  if (!narrationAudioModePromise) {
-    narrationAudioModePromise = Promise.resolve()
-      .then(() => setMode(NARRATION_AUDIO_MODE))
-      .then(() => true)
-      .catch(() => {
-        // A later playback can retry a transient native audio-session failure.
-        narrationAudioModePromise = null;
-        return false;
-      });
-  }
-  return narrationAudioModePromise;
+  return narrationAudioModePromise || setNativeAudioMode(NARRATION_AUDIO_MODE, setMode);
 }
 
 function supportedPlaybackRate(value) {
   const requested = Number(value);
   return NARRATION_PLAYBACK_RATES.includes(requested) ? requested : 1;
 }
+
+// A rate for one playback only (the session's slow repeat, 0.85); null = the speed she chose.
+function playbackRateOverride(value) {
+  const rate = Number(value);
+  return Number.isFinite(rate) && rate >= 0.5 && rate <= 2 ? rate : null;
+}
+
+const sequenceRate = (sequence, chosen) => (sequence && sequence.rate) || chosen;
 
 function aggregatePlaybackMetrics(chunkProgress, localTime, localDuration) {
   const totalWeight = Math.max(0, Number(chunkProgress.totalWeight) || 0);
@@ -279,6 +306,9 @@ export function NarrationProvider({ children }) {
   const deviceSpeechRef = useRef(null); // the device utterance speaking now
   const statusRef = useRef(status); // the latest player status, for the per-frame clock
   statusRef.current = status;
+  // the daily session's music bed: { media (native player | web <audio>), subscription, offset, raw, playing, fade }
+  const bedRef = useRef(null);
+  const [sessionBed, setSessionBed] = useState(IDLE_SESSION_BED);
 
   const ensureWebAudio = useCallback(() => {
     if (Platform.OS !== 'web' || typeof Audio === 'undefined') return null;
@@ -471,7 +501,7 @@ export function NarrationProvider({ children }) {
     (sequence, index, from = 0) =>
       new Promise((resolve) => {
         const chunk = sequence.chunks[index];
-        const rate = DEVICE_VOICE_RATE * playbackRateRef.current;
+        const rate = DEVICE_VOICE_RATE * sequenceRate(sequence, playbackRateRef.current);
         const duration = chunk.length / (CHARS_PER_SECOND * rate);
         const startAt = (from / chunk.length) * duration;
         let settled = false;
@@ -626,7 +656,7 @@ export function NarrationProvider({ children }) {
         audio.muted = false;
         audio.src = source.uri;
         audio.load();
-        audio.playbackRate = playbackRateRef.current;
+        audio.playbackRate = sequenceRate(sequence, playbackRateRef.current);
         if ('preservesPitch' in audio) audio.preservesPitch = true;
         releaseUnlockSource();
         const playback = await attemptWebPlayback(audio);
@@ -646,7 +676,7 @@ export function NarrationProvider({ children }) {
         }
       } else {
         player.replace({ uri: source.uri });
-        player.setPlaybackRate(playbackRateRef.current, 'high');
+        player.setPlaybackRate(sequenceRate(sequence, playbackRateRef.current), 'high');
         player.play();
         setPhase('loading');
       }
@@ -815,7 +845,7 @@ export function NarrationProvider({ children }) {
       }
       const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
       const playbackId = selectedPlaybackId(request.playbackId);
-      const { playbackId: _ignoredPlaybackId, text: _ignoredText, ...baseRequest } = request;
+      const { playbackId: _ignoredPlaybackId, text: _ignoredText, rate, ...baseRequest } = request;
       // Each chunk's letters; the space that joins it to the next counts once the next starts, so the weights add up
       // to the narrated text and the caption lands on the letter the voice is on.
       const chunkWeights = chunks.map((chunk) => Math.max(1, String(chunk || '').length));
@@ -835,6 +865,7 @@ export function NarrationProvider({ children }) {
         pending: new Map(),
         controller,
         webUnlockPromise: Platform.OS === 'web' ? Promise.resolve(webAudioReady) : null,
+        rate: playbackRateOverride(rate),
         chunkWeights,
         weightOffsets,
         totalWeight,
@@ -887,15 +918,17 @@ export function NarrationProvider({ children }) {
     [start]
   );
 
-  // a session clip shipped in the app (constants/sessionAudio.js): no network, no device voice
+  // a session clip shipped in the app (constants/sessionAudio.js): no network, no device voice. `rate` (optional) is
+  // for this playback only, as in playPersonal.
   const playBundled = useCallback(
-    ({ clipId, narratorId, lang = 'pt', playbackId }) =>
-      start({ mode: 'bundled', clipId, narratorId, lang, playbackId }),
+    ({ clipId, narratorId, lang = 'pt', playbackId, rate }) =>
+      start({ mode: 'bundled', clipId, narratorId, lang, playbackId, rate }),
     [start]
   );
 
+  // `rate` (optional, 0.5-2): this playback only, e.g. the session's slow repeat at 0.85; without it, the chosen speed
   const playPersonal = useCallback(
-    ({ text, narratorId, lang = 'pt', cloudConsent, cloudConsentVersion, adultConfirmed, playbackId }) =>
+    ({ text, narratorId, lang = 'pt', cloudConsent, cloudConsentVersion, adultConfirmed, playbackId, rate }) =>
       start({
         mode: 'personal',
         text,
@@ -905,8 +938,173 @@ export function NarrationProvider({ children }) {
         cloudConsentVersion,
         adultConfirmed,
         playbackId,
+        rate,
       }),
     [start]
+  );
+
+  // Downloads the day's personal passages into the narration cache (memory + device), one after another in the order
+  // they play, and never touches a player. Each item takes what playPersonal takes ({ text, lang, narratorId,
+  // cloudConsent, cloudConsentVersion, adultConfirmed }); true for an item whose every chunk is now cached.
+  const ensurePersonalCached = useCallback(async (items) => {
+    const ready = [];
+    for (const item of Array.isArray(items) ? items : []) {
+      try {
+        for (const chunk of splitNarrationText(item && item.text)) {
+          await requestNarrationAudio({ ...item, mode: 'personal', text: chunk });
+        }
+        ready.push(true);
+      } catch (_error) {
+        ready.push(false);
+      }
+    }
+    return ready;
+  }, []);
+
+  // Frees the bed. `restoreMode` gives the usual audio mode back (no background); a new bed taking over keeps its own.
+  const releaseSessionBed = useCallback((restoreMode = true) => {
+    const bed = bedRef.current;
+    bedRef.current = null;
+    if (!bed) return;
+    try {
+      if (bed.web) {
+        const audio = bed.media;
+        audio.ontimeupdate = null;
+        audio.onplaying = null;
+        audio.onpause = null;
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+        if (typeof navigator !== 'undefined' && navigator.mediaSession) navigator.mediaSession.metadata = null;
+      } else {
+        bed.subscription.remove();
+        bed.media.pause();
+        bed.media.clearLockScreenControls();
+        bed.media.remove();
+      }
+    } catch (_error) {}
+    if (restoreMode && Platform.OS !== 'web') setNativeAudioMode(NARRATION_AUDIO_MODE);
+  }, []);
+
+  // Each status of the bed (every 250 ms) is the session's clock, never going back when the file loops. During the
+  // fade the volume follows that same clock and the bed is freed at its end (no timer anywhere).
+  const onBedStatus = useCallback(
+    (bed, { playing, currentTime, duration }) => {
+      if (bedRef.current !== bed) return;
+      const raw = Number(currentTime) || 0;
+      if (raw + 1 < bed.raw) bed.offset += Number(duration) > 0 ? Number(duration) : SESSION_TRACK_SECONDS;
+      bed.raw = raw;
+      const seconds = bed.offset + raw;
+      if (bed.fade) {
+        const faded = (seconds - bed.fade.from) / bed.fade.seconds;
+        if (!playing || faded >= 1) releaseSessionBed();
+        else bed.media.volume = BED_VOLUME * (1 - faded);
+        return;
+      }
+      bed.playing = Boolean(playing);
+      if (mountedRef.current) setSessionBed({ active: true, playing: bed.playing, seconds });
+    },
+    [releaseSessionBed]
+  );
+
+  // The session's one tap. Synchronous on purpose: play() must happen inside the tap (Safari drops the sound of a
+  // play() that comes after an await), so nothing here waits. False without a known track. The lock screen shows only
+  // LOCK_SCREEN_METADATA, whatever the caller passes.
+  const startSessionBed = useCallback(
+    ({ trackId } = {}) => {
+      const source = SESSION_TRACKS[trackId];
+      if (!source) return false;
+      releaseSessionBed(false);
+      const bed = { media: null, web: Platform.OS === 'web', subscription: null, offset: 0, raw: 0, playing: true, fade: null };
+      bedRef.current = bed;
+      try {
+        if (bed.web) {
+          const audio = new Audio();
+          bed.media = audio;
+          audio.preload = 'auto';
+          audio.loop = true;
+          audio.volume = BED_VOLUME;
+          const report = () =>
+            onBedStatus(bed, {
+              playing: !audio.paused && !audio.ended,
+              currentTime: audio.currentTime,
+              duration: audio.duration,
+            });
+          audio.ontimeupdate = report;
+          audio.onplaying = report;
+          audio.onpause = report;
+          audio.src = Asset.fromModule(source).uri;
+          const started = audio.play();
+          if (started && typeof started.catch === 'function') {
+            // refused by the browser: no bed, so the screen offers its single ▶
+            started.catch(() => {
+              if (bedRef.current !== bed) return;
+              releaseSessionBed();
+              if (mountedRef.current) setSessionBed(IDLE_SESSION_BED);
+            });
+          }
+          if (typeof navigator !== 'undefined' && navigator.mediaSession && typeof MediaMetadata === 'function') {
+            navigator.mediaSession.metadata = new MediaMetadata(LOCK_SCREEN_METADATA);
+          }
+          // the voice <audio> is unlocked in this same tap too (unless prime() already did)
+          if (!webUnlockingRef.current && !sourceRef.current) blessWebAudio();
+        } else {
+          setNativeAudioMode(SESSION_AUDIO_MODE);
+          const player = createAudioPlayer(source, { keepAudioSessionActive: true, updateInterval: 250 });
+          bed.media = player;
+          player.loop = true;
+          player.volume = BED_VOLUME;
+          bed.subscription = player.addListener('playbackStatusUpdate', (status) => onBedStatus(bed, status));
+          player.play();
+          player.setActiveForLockScreen(true, LOCK_SCREEN_METADATA, LOCK_SCREEN_OPTIONS);
+        }
+      } catch (_error) {
+        releaseSessionBed();
+        if (mountedRef.current) setSessionBed(IDLE_SESSION_BED);
+        return false;
+      }
+      if (mountedRef.current) setSessionBed({ active: true, playing: true, seconds: 0 });
+      return true;
+    },
+    [blessWebAudio, onBedStatus, releaseSessionBed]
+  );
+
+  const pauseSessionBed = useCallback(() => {
+    const bed = bedRef.current;
+    if (!bed || bed.fade) return false;
+    try {
+      bed.media.pause();
+      return true;
+    } catch (_error) {
+      return false;
+    }
+  }, []);
+
+  const resumeSessionBed = useCallback(() => {
+    const bed = bedRef.current;
+    if (!bed || bed.fade) return false;
+    try {
+      const started = bed.media.play();
+      if (started && typeof started.catch === 'function') started.catch(() => {});
+      return true;
+    } catch (_error) {
+      return false;
+    }
+  }, []);
+
+  // The session's end, or leaving it: `sessionBed` goes idle at once; the bed fades out over `fadeMs` on its own clock
+  // and is freed at the end, which gives the usual audio mode back. A paused bed (no clock to fade on) goes at once.
+  const stopSessionBed = useCallback(
+    ({ fadeMs = 6000 } = {}) => {
+      const bed = bedRef.current;
+      if (mountedRef.current) setSessionBed(IDLE_SESSION_BED);
+      if (!bed) return false;
+      const seconds = Number(fadeMs) / 1000;
+      if (!bed.playing || !(seconds > 0)) releaseSessionBed();
+      else if (!bed.fade) bed.fade = { from: bed.offset + bed.raw, seconds };
+      return true;
+    },
+    [releaseSessionBed]
   );
 
   const preparePersonal = useCallback(
@@ -1115,7 +1313,7 @@ export function NarrationProvider({ children }) {
         const reported = Number(statusRef.current.currentTime) || 0;
         if (!anchor || anchor.time !== reported) anchor = { time: reported, at: frameTime };
         const runOn = statusRef.current.playing ? Math.min(0.3, Math.max(0, frameTime - anchor.at) / 1000) : 0;
-        seconds = reported + runOn * playbackRateRef.current;
+        seconds = reported + runOn * sequenceRate(sequenceRef.current, playbackRateRef.current);
       }
       const spoken = lettersSpoken({ letters, text, seconds });
       if (spoken !== reached) {
@@ -1139,6 +1337,7 @@ export function NarrationProvider({ children }) {
       releaseSource();
       releaseUnlockSource();
       silenceDevice();
+      releaseSessionBed();
       const audio = webAudioRef.current;
       if (audio) {
         audio.onplaying = null;
@@ -1150,7 +1349,7 @@ export function NarrationProvider({ children }) {
       }
       webAudioRef.current = null;
     };
-  }, [cancelPrepare, cancelRequest, releaseSource, releaseUnlockSource, silenceDevice]);
+  }, [cancelPrepare, cancelRequest, releaseSessionBed, releaseSource, releaseUnlockSource, silenceDevice]);
 
   const value = useMemo(
     () => {
@@ -1194,6 +1393,7 @@ export function NarrationProvider({ children }) {
         playPreview,
         playPersonal,
         preparePersonal,
+        ensurePersonalCached,
         cancelPrepare,
         prime,
         pause,
@@ -1201,6 +1401,11 @@ export function NarrationProvider({ children }) {
         seek,
         setPlaybackRate,
         stop,
+        sessionBed,
+        startSessionBed,
+        pauseSessionBed,
+        resumeSessionBed,
+        stopSessionBed,
         clearAudioCache: clearNarrationAudioMemoryCache,
         clearError: () => setError(null),
       };
@@ -1209,6 +1414,12 @@ export function NarrationProvider({ children }) {
       activeNarratorId,
       activePlaybackId,
       cancelPrepare,
+      ensurePersonalCached,
+      pauseSessionBed,
+      resumeSessionBed,
+      sessionBed,
+      startSessionBed,
+      stopSessionBed,
       chunkProgress.completedWeight,
       chunkProgress.count,
       chunkProgress.currentWeight,

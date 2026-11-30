@@ -3,6 +3,7 @@
 // `--so <chave,chave>` limita ainda mais (ex.: amostra `atlas/pt/b_abertura_1`).
 // `--dry-run`: sem rede, imprime os caracteres e `total: <N>` (so o que falta ou mudou).
 // Gerar: ELEVENLABS_API_KEY no ambiente e `--confirm-chars <N>` igual ao total do --dry-run (custa dinheiro).
+// Sem nada a gerar (total 0) so reescreve manifesto e mapa (com SESSION_CLIP_SECONDS): sem chave e sem rede.
 // Retomada: cada MP3 so entra no lugar depois do seu sidecar (assets/audio/sessao-pendente/<clipe>.json, pasta que o
 // mapa nunca requer); quem caiu entre o MP3 e o manifesto e adotado na volta sem pagar de novo. MP3 sem manifesto e
 // sem sidecar, ou manifesto de outro modelo/formato, PARA tudo antes de contar.
@@ -172,18 +173,32 @@ function pending(clips, entries) {
   });
 }
 
+// SESSION_CLIP_SECONDS[narrador][lang][clipe] = segundos do manifesto (so os b_*, medidos pelo ffprobe ao gerar)
+function clipSeconds(keys, entries) {
+  const out = {};
+  for (const key of keys) {
+    if (!(entries[key].seconds > 0)) continue;
+    const [narratorId, lang, clipId] = key.split('/');
+    const byNarrator = (out[narratorId] = out[narratorId] || {});
+    (byNarrator[lang] = byNarrator[lang] || {})[clipId] = entries[key].seconds;
+  }
+  return out;
+}
+
 function writeMap(entries) {
-  const lines = Object.keys(entries)
+  const keys = Object.keys(entries)
     .filter((key) => fs.existsSync(fileOf(key)))
-    .sort()
-    .map((key) => `  '${key}': require('../assets/audio/sessao/${key}.mp3'),`);
+    .sort();
+  const lines = keys.map((key) => `  '${key}': require('../assets/audio/sessao/${key}.mp3'),`);
   writeAtomic(
     MAP_FILE,
     '// GERADO por scripts/gerar-audio-sessao.js - nao editar. Um require() literal por MP3 existente.\n' +
       `const CLIPS = {\n${lines.join('\n')}${lines.length ? '\n' : ''}};\n\n` +
       '// modulo do require() do clipe, ou null (o app cai na voz do aparelho)\n' +
       'export function sessionClipModule(narratorId, lang, clipId) {\n' +
-      '  return CLIPS[`${narratorId}/${lang}/${clipId}`] || null;\n}\n'
+      '  return CLIPS[`${narratorId}/${lang}/${clipId}`] || null;\n}\n\n' +
+      '// segundos de cada clipe b_* (do manifesto) por narrador e idioma: o clipSeconds da linha do tempo da sessao\n' +
+      `export const SESSION_CLIP_SECONDS = ${JSON.stringify(clipSeconds(keys, entries), null, 2)};\n`
   );
 }
 
@@ -332,6 +347,13 @@ async function main(args = process.argv.slice(2), api = load('api/gerar-audio.js
   console.log(`total: ${total}`);
   const summary = { total, todo: todo.map((clip) => clip.key), adopted, stale };
   if (args.includes('--dry-run')) return summary;
+  if (!total) {
+    // nada a gerar: so reescreve manifesto e mapa a partir do que ja existe (sem chave, nenhuma chamada de rede)
+    writeManifest(model, entries);
+    for (const key of [...adopted, ...stale]) fs.rmSync(sidecarOf(key), { force: true });
+    console.log('nada a gerar: manifesto e constants/sessionAudio.js reescritos sem rede');
+    return summary;
+  }
 
   const at = args.indexOf('--confirm-chars');
   if (!process.env.ELEVENLABS_API_KEY) {
@@ -340,10 +362,10 @@ async function main(args = process.argv.slice(2), api = load('api/gerar-audio.js
   if (at < 0 || Number(args[at + 1]) !== total) {
     throw new Error(`--confirm-chars precisa ser igual ao total (${total}): nada gerado, nenhuma chamada de rede.`);
   }
-  // adotados e sidecars velhos vao para o disco antes de qualquer pedido pago (sem nada a gerar: so reescreve o mapa)
+  // adotados e sidecars velhos vao para o disco antes de qualquer pedido pago
   writeManifest(model, entries);
   for (const key of [...adopted, ...stale]) fs.rmSync(sidecarOf(key), { force: true });
-  if (total) await generate(todo, entries, api, model);
+  await generate(todo, entries, api, model);
   console.log('pronto: manifesto e constants/sessionAudio.js reescritos');
   return summary;
 }

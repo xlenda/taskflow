@@ -147,6 +147,26 @@ function completo() {
       else if (real > 0 && Math.abs(entry.seconds - real) > 0.1) fail(`seconds do manifesto (${entry.seconds}) difere do arquivo (${real}): ${clip.key}`);
     }
   }
+  // SESSION_CLIP_SECONDS do mapa = os segundos do manifesto, clipe a clipe (a linha do tempo da sessao usa o mapa)
+  const secondsMatch = /^export const SESSION_CLIP_SECONDS = (\{[\s\S]*?\n\});$/m.exec(source);
+  if (!secondsMatch) fail('mapa sem SESSION_CLIP_SECONDS (rode node scripts/gerar-audio-sessao.js: sem nada a gerar ele so reescreve o mapa)');
+  else {
+    const want = {};
+    for (const key of Object.keys(entries).sort()) {
+      if (!(entries[key].seconds > 0)) continue;
+      const [narratorId, lang, clipId] = key.split('/');
+      ((want[narratorId] = want[narratorId] || {})[lang] = want[narratorId][lang] || {})[clipId] = entries[key].seconds;
+    }
+    let got = null;
+    try {
+      got = JSON.parse(secondsMatch[1]);
+    } catch (error) {
+      fail(`SESSION_CLIP_SECONDS ilegivel: ${error.message}`);
+    }
+    const count = (tree) => Object.values(tree).reduce((sum, langs) => sum + Object.values(langs).reduce((n, clips) => n + Object.keys(clips).length, 0), 0);
+    if (got && !require('util').isDeepStrictEqual(got, want)) fail('SESSION_CLIP_SECONDS do mapa difere dos segundos do manifesto');
+    else if (got && !SEM_BIBLIOTECA && count(got) !== 216) fail(`SESSION_CLIP_SECONDS com ${count(got)} clipes (esperava os 216 b_*)`);
+  }
   for (const track of TRACKS) {
     const file = path.join(__dirname, '..', 'assets', 'audio', 'trilha', track);
     if (!fs.existsSync(file) || fs.statSync(file).size < 1000) fail(`falta a trilha assets/audio/trilha/${track}`);
@@ -313,7 +333,7 @@ async function tocador() {
   // contexto: playBundled e tipo/extensao do arquivo temporario por audioKindOf
   const contextSource = fs.readFileSync(path.join(__dirname, '..', 'context', 'NarrationContext.js'), 'utf8');
   if (
-    !/const playBundled = useCallback\([\s\S]{0,200}start\(\{ mode: 'bundled', clipId, narratorId, lang, playbackId \}\)/.test(contextSource) ||
+    !/const playBundled = useCallback\([\s\S]{0,200}start\(\{ mode: 'bundled', clipId, narratorId, lang, playbackId, rate \}\)/.test(contextSource) ||
     !/^\s+playBundled,$/m.test(contextSource)
   ) {
     fail('contexto nao exporta playBundled (start com mode bundled)');
@@ -339,6 +359,9 @@ async function tocador() {
       'expo-speech': { speak: () => {}, stop: async () => {} },
       '../utils/captionProgress': { CHARS_PER_SECOND: 14, letterTimesFromWav: () => null, lettersSpoken: () => 0 },
       '../services/generateNarrationAudio': service,
+      '../constants/sessionMusic': { SESSION_TRACKS: {}, SESSION_TRACK_SECONDS: 540 },
+      '../utils/sessionTimeline': { BED_VOLUME: 0.28 },
+      'expo-asset': { Asset: { fromModule: () => ({ uri: '' }) } },
     },
     '\nexport const __TOCADOR__ = { temporaryAudioSource };'
   );

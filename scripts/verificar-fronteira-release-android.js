@@ -304,10 +304,30 @@ const audioPlugin = appConfig.expo.plugins?.find(
   (plugin) => Array.isArray(plugin) && plugin[0] === 'expo-audio'
 );
 assert.ok(audioPlugin, 'expo-audio config plugin must stay explicitly configured');
+// 1.0.3: background audio is allowed only through expo-audio's session mode: the plugin's media service (its two
+// permissions, never blocked and never in the explicit allowlist), no background recording, and in the code the only
+// mode that plays in the background is the daily session's (the usual narration mode stays foreground-only).
 assert.strictEqual(
   audioPlugin[1]?.enableBackgroundPlayback,
-  false,
-  'Android v1 must not package background/lockscreen audio playback'
+  true,
+  'the daily session needs expo-audio background/lockscreen playback'
+);
+assert.notStrictEqual(audioPlugin[1]?.enableBackgroundRecording, true, 'Android must never record in the background');
+for (const permission of [
+  'android.permission.FOREGROUND_SERVICE',
+  'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
+]) {
+  assert.ok(!blocked.has(permission), `${permission} must reach expo-audio's media service (daily session)`);
+  assert.ok(!allowed.has(permission), `${permission} must come only from the expo-audio plugin, not the allowlist`);
+}
+const narrationContext = read('context/NarrationContext.js');
+assert.ok(
+  /const NARRATION_AUDIO_MODE = Object\.freeze\(\{[^}]*shouldPlayInBackground: false,/.test(narrationContext) &&
+    (narrationContext.match(/shouldPlayInBackground: true/g) || []).length === 1 &&
+    narrationContext.includes(
+      'const SESSION_AUDIO_MODE = Object.freeze({ ...NARRATION_AUDIO_MODE, shouldPlayInBackground: true });'
+    ),
+  'audio em segundo plano so pelo modo da sessao do expo-audio (o modo comum da narracao nunca toca em segundo plano)'
 );
 assert.ok(
   allowed.has('android.permission.RECORD_AUDIO') &&
@@ -315,8 +335,6 @@ assert.ok(
   'Plano Celeste must explicitly allow RECORD_AUDIO for its foreground, user-triggered practice'
 );
 for (const permission of [
-  'android.permission.FOREGROUND_SERVICE',
-  'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
   'android.permission.SCHEDULE_EXACT_ALARM',
   'android.permission.USE_EXACT_ALARM',
 ]) {
@@ -346,7 +364,7 @@ for (const profile of ['preview', 'production']) {
   );
 }
 
-console.log('Fronteira Android v1 verificada: pratica local e lembrete do despertar ativos; audio em segundo plano e alarmes exatos bloqueados.');
+console.log('Fronteira Android v1 verificada: pratica local e lembrete do despertar ativos; audio em segundo plano so no modo da sessao (expo-audio); alarmes exatos bloqueados.');
 
 // The voice on Android by behavior (platform 'android', mocked server): chosen voice, honest device-voice fallback,
 // AI-content report on every narration surface, images still off. Its failure fails this gate too.
