@@ -10,6 +10,9 @@ export const AFFIRMATION_ALARM_MAX_WAV_BASE64_CHARS = 2_000_000;
 
 const DEFAULT_TEST_ALARM_ID = '81d83a39-af98-4879-9aad-22f08ffdb2d7';
 const REQUIRED_NATIVE_METHODS = ['getCapability', 'schedule', 'cancel', 'test'];
+// The Celeste voice does not fit the system sound (29 s): too long for the native
+// writer, or too large to cross the bridge. The device speaks the phrase instead.
+const VOICE_TOO_LONG_REASONS = ['affirmation_audio_too_long', 'audio_base64_wav_too_large'];
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const FILE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._ -]{0,119}$/;
@@ -500,12 +503,22 @@ export function createAffirmationAlarmAdapter({
     return { ok: true, operation: 'authorize', capability };
   }
 
-  async function schedule(input) {
-    const normalized = normalizeScheduleInput(input);
-    if (normalized.error) {
-      return failure('schedule', normalized.error, await getCapability());
+  // A voice too long for the system sound never leaves her without an alarm: the
+  // same request goes once more without the WAV (soundSource 'local_speech').
+  async function invokeWithSpeechFallback(operation, normalize, input) {
+    let normalized = normalize(input);
+    if (VOICE_TOO_LONG_REASONS.includes(normalized.error)) {
+      normalized = normalize({ ...input, audioBase64Wav: undefined });
     }
-    return invoke('schedule', normalized.value);
+    if (normalized.error) return failure(operation, normalized.error, await getCapability());
+    const result = await invoke(operation, normalized.value);
+    if (!normalized.value.audioBase64Wav || !VOICE_TOO_LONG_REASONS.includes(result.reason)) return result;
+    const { audioBase64Wav: _tooLong, ...spoken } = normalized.value;
+    return invoke(operation, spoken);
+  }
+
+  async function schedule(input) {
+    return invokeWithSpeechFallback('schedule', normalizeScheduleInput, input);
   }
 
   async function cancel(alarmId = DEFAULT_AFFIRMATION_ALARM_ID) {
@@ -536,9 +549,7 @@ export function createAffirmationAlarmAdapter({
   }
 
   async function test(input) {
-    const normalized = normalizeTestInput(input);
-    if (normalized.error) return failure('test', normalized.error, await getCapability());
-    return invoke('test', normalized.value);
+    return invokeWithSpeechFallback('test', normalizeTestInput, input);
   }
 
   return { getCapability, requestAuthorization, schedule, cancel, test };

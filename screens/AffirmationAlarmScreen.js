@@ -28,6 +28,8 @@ import {
   getAffirmationAlarmCapability,
   requestAffirmationAlarmAuthorization,
   scheduleAffirmationAlarm,
+  testAffirmationAlarm,
+  wakeModeForPlatform,
 } from '../services/affirmationAlarm';
 import {
   cancelWakeReminders,
@@ -93,8 +95,8 @@ const COPY = {
     en: 'The alarm sound will update to: “{phrase}”',
   },
   noPhrase: {
-    pt: 'Sem uma frase, o alarme fica desligado. Adicione uma afirmação à sua sequência.',
-    en: 'Without a phrase, the alarm stays off. Add an affirmation to your sequence.',
+    pt: 'Sem uma frase, o alarme fica desligado. Adicione um item à sua sequência.',
+    en: 'Without a phrase, the alarm stays off. Add an item to your sequence.',
   },
   time: { pt: 'Horário', en: 'Time' },
   timeHint: { pt: 'Use o formato 07:30.', en: 'Use the 07:30 format.' },
@@ -102,6 +104,14 @@ const COPY = {
   daysHint: { pt: 'Escolha pelo menos um dia.', en: 'Choose at least one day.' },
   activate: { pt: 'Ativar despertador', en: 'Turn alarm on' },
   update: { pt: 'Salvar alterações', en: 'Save changes' },
+  saveAgain: { pt: 'Salvar de novo', en: 'Save again' },
+  test: { pt: 'Testar despertador', en: 'Test alarm' },
+  testWaiting: { pt: 'Toca em 10 s', en: 'Rings in 10 s' },
+  testAsked: { pt: 'Tocou?', en: 'Did it ring?' },
+  testFailed: {
+    pt: 'O aparelho não confirmou o teste. Tente de novo.',
+    en: 'Your device did not confirm the test. Try again.',
+  },
   deactivate: { pt: 'Desativar despertador', en: 'Turn alarm off' },
   deactivateTitle: { pt: 'Desativar o despertador?', en: 'Turn the alarm off?' },
   deactivateBody: {
@@ -113,6 +123,10 @@ const COPY = {
   checking: { pt: 'Verificando este aparelho…', en: 'Checking this device…' },
   scheduling: { pt: 'Confirmando com o aparelho…', en: 'Confirming with your device…' },
   active: { pt: 'Ativo às {time}.', en: 'Active at {time}.' },
+  activeDeviceVoice: {
+    pt: 'Ativo às {time}, com a voz do aparelho.',
+    en: 'Active at {time}, with your phone’s voice.',
+  },
   ready: {
     pt: 'A permissão será solicitada somente quando você tocar em Ativar despertador.',
     en: 'Permission is requested only after you tap Turn alarm on.',
@@ -122,8 +136,8 @@ const COPY = {
     en: 'There are unsaved changes. Your current alarm remains unchanged.',
   },
   denied: {
-    pt: 'O acesso aos Alarmes foi negado. O despertador não foi alterado.',
-    en: 'Alarm access was denied. Your alarm was not changed.',
+    pt: 'A permissão de Alarmes está desligada. Ative nos Ajustes para o despertador tocar.',
+    en: 'Alarms permission is off. Turn it on in Settings so your alarm can ring.',
   },
   permissionRequired: {
     pt: 'Conclua a permissão de Alarmes e Notificações que o aparelho abriu. Ao voltar, toque em Ativar novamente.',
@@ -138,10 +152,6 @@ const COPY = {
     pt: 'O aparelho não confirmou o agendamento. Nada foi salvo; tente novamente.',
     en: 'Your device did not confirm the schedule. Nothing was saved; try again.',
   },
-  voiceFailed: {
-    pt: 'Não foi possível criar a voz escolhida. O despertador não foi alterado.',
-    en: 'The selected voice could not be created. Your alarm was not changed.',
-  },
   cancelled: { pt: 'Despertador desativado.', en: 'Alarm turned off.' },
   cancelFailed: {
     pt: 'O aparelho não confirmou a desativação. O despertador continua marcado como ativo.',
@@ -151,13 +161,22 @@ const COPY = {
     pt: 'No site você pode preparar e ouvir sua sequência. Para acordar com um alarme real, use o app instalado em um iPhone compatível.',
     en: 'On the website you can prepare and hear your sequence. For a real wake-up alarm, use the installed app on a compatible iPhone.',
   },
+  // Why the alarm cannot exist here, in words (REASON_COPY); the technical code stays behind ⓘ.
+  needsIos26: {
+    pt: 'O despertador que toca sozinho precisa do iOS 26.',
+    en: 'The alarm that rings on its own needs iOS 26.',
+  },
   nativeMissing: {
-    pt: 'Este app ainda não tem o módulo nativo necessário para criar um despertador real.',
-    en: 'This app does not yet include the native module required for a real alarm.',
+    pt: 'Esta versão do app ainda não traz o despertador. Atualize o Celeste.',
+    en: 'This version of the app doesn’t include the alarm yet. Update Celeste.',
+  },
+  nativeIncomplete: {
+    pt: 'O despertador desta versão está incompleto. Atualize o Celeste.',
+    en: 'The alarm in this version is incomplete. Update Celeste.',
   },
   unsupported: {
-    pt: 'O despertador com conteúdo pessoal não está disponível neste aparelho.',
-    en: 'The personal-content alarm is unavailable on this device.',
+    pt: 'O despertador não está disponível neste aparelho.',
+    en: 'The alarm is unavailable on this device.',
   },
   pickerTitle: { pt: 'Adicionar ao despertar', en: 'Add to your wake-up' },
   pickerBody: {
@@ -185,11 +204,37 @@ const COPY = {
   yours: { pt: 'Sua frase', en: 'Your phrase' },
   close: { pt: 'Fechar', en: 'Close' },
   back: { pt: 'Voltar', en: 'Back' },
-  // Android: an ordinary reminder, not an alarm (see reminderMode).
-  reminderNote: {
-    pt: 'Um lembrete com som avisa no horário escolhido e abre sua sequência. Pode atrasar alguns minutos; a voz toca quando você abrir.',
-    en: 'A reminder with sound arrives at your chosen time and opens your sequence. It may arrive a few minutes late; the voice plays when you open it.',
+  // The mode label beside ⓘ, and what ⓘ explains (infoLines).
+  alarmLabel: { pt: 'Despertador', en: 'Alarm' },
+  info: { pt: 'Como funciona', en: 'How it works' },
+  infoAlarm: {
+    pt: 'Toca no horário com o primeiro item da sua sequência. Ao abrir, você ouve a sequência inteira.',
+    en: 'Rings at your time with the first item of your sequence. When you open it, you hear the whole sequence.',
   },
+  infoTest: {
+    pt: 'Testar despertador toca em 10 segundos com o mesmo som. Se não tocar, confira o volume e a permissão de Alarmes nos Ajustes.',
+    en: 'Test alarm rings in 10 seconds with the same sound. If it stays quiet, check the volume and the Alarms permission in Settings.',
+  },
+  infoDeviceVoice: {
+    pt: 'A voz da Celeste não ficou pronta, então o aparelho lê a frase. Toque em Salvar de novo para tentar outra vez.',
+    en: 'Celeste’s voice wasn’t ready, so your phone reads the phrase. Tap Save again to try once more.',
+  },
+  infoReminder: {
+    pt: 'Avisa no horário e abre sua sequência. A voz toca quando você abre.',
+    en: 'It notifies you at your time and opens your sequence. The voice plays when you open it.',
+  },
+  infoSilentIos: {
+    pt: 'Não toca no modo silencioso nem em Foco.',
+    en: 'It doesn’t ring in silent mode or Focus.',
+  },
+  infoSilentAndroid: {
+    pt: 'Não toca no modo silencioso nem em Não Perturbe.',
+    en: 'It doesn’t ring in silent mode or Do Not Disturb.',
+  },
+  infoLate: { pt: 'Pode atrasar alguns minutos.', en: 'It may arrive a few minutes late.' },
+  infoCode: { pt: 'Código: {code}', en: 'Code: {code}' },
+  // Older iPhones and Android: an ordinary reminder, not an alarm (see wakeModeForPlatform).
+  reminderLabel: { pt: 'Lembrete com som', en: 'Reminder with sound' },
   wakeOpensSession: { pt: 'Abrir com a sessão de 7 minutos', en: 'Open with the 7-minute session' },
   reminderActivate: { pt: 'Ativar lembrete', en: 'Turn reminder on' },
   reminderDeactivate: { pt: 'Desativar lembrete', en: 'Turn reminder off' },
@@ -203,8 +248,8 @@ const COPY = {
     en: 'Your device will ask for notification permission.',
   },
   reminderNoPhrase: {
-    pt: 'Adicione uma afirmação à sua sequência para ativar o lembrete.',
-    en: 'Add an affirmation to your sequence to turn the reminder on.',
+    pt: 'Adicione um item à sua sequência para ativar o lembrete.',
+    en: 'Add an item to your sequence to turn the reminder on.',
   },
   reminderUnsupported: {
     pt: 'O lembrete do despertar não está disponível neste aparelho.',
@@ -235,9 +280,64 @@ const COPY = {
   },
 };
 
-// Without AlarmKit (the Android build), the wake-up is an ordinary reminder with
-// sound that opens the sequence: no exact alarm, no phrase baked into a sound.
-const reminderMode = !RELEASE_FEATURES.affirmationAlarm;
+const REASON_COPY = {
+  ios_version_unsupported: COPY.needsIos26,
+  native_module_missing: COPY.nativeMissing,
+  alarmkit_sdk_unavailable: COPY.nativeMissing,
+  native_module_incomplete: COPY.nativeIncomplete,
+};
+
+// The rules of this screen, pure and exported so scripts/verificar-tela-despertador.js runs them.
+// `mode` is wakeModeForPlatform: 'alarm' (AlarmKit, iOS 26+), 'reminder' (an ordinary reminder with
+// sound that opens the sequence: older iPhones and Android) or 'none' (the website).
+
+export const modeLabel = (mode) => (mode === 'reminder' ? COPY.reminderLabel : COPY.alarmLabel);
+
+// "Testar despertador" exists only for a real alarm the device already lets ring.
+export const showsAlarmTest = (mode, capability) => mode === 'alarm' && capability?.canTest === true;
+
+export const activeStatus = (mode, soundSource) =>
+  mode === 'reminder' ? COPY.reminderActive : soundSource === 'local_speech' ? COPY.activeDeviceVoice : COPY.active;
+
+// What the device says about itself: the sentence for the status line and the technical code for ⓘ.
+// Null when it is ready (or on the website, which has its own sentence).
+export function deviceStatus(mode, capability) {
+  if (!capability || mode === 'none') return null;
+  const code = capability.reason || null;
+  if (capability.authorization === 'denied') {
+    return { copy: mode === 'reminder' ? COPY.reminderDenied : COPY.denied, code: code || 'authorization_denied' };
+  }
+  if (capability.supported === true) return null;
+  if (mode === 'reminder') return { copy: COPY.reminderUnsupported, code };
+  return { copy: REASON_COPY[code] || COPY.unsupported, code };
+}
+
+// The main button. Loud to turn it on or when time or days changed; quiet when only saving again helps
+// (a failed sync, or the device voice in use: the Celeste voice is tried again only then); gone when an
+// active wake-up has nothing to save.
+export function saveAction({ web, mode, enabled, dirty, needsResave }) {
+  if (web) return { label: COPY.saveChoice, variant: 'solid' };
+  if (!enabled) return { label: mode === 'reminder' ? COPY.reminderActivate : COPY.activate, variant: 'solid' };
+  if (dirty) return { label: COPY.update, variant: 'solid' };
+  return needsResave ? { label: COPY.saveAgain, variant: 'soft' } : null;
+}
+
+// What ⓘ explains, one fact per line: how this mode wakes her, its limits and, last, the technical code.
+export function infoLines({ mode, os, canTest, soundSource, code }) {
+  const lines =
+    mode === 'reminder'
+      ? [
+          { icon: 'notifications-outline', copy: COPY.infoReminder },
+          { icon: 'volume-mute-outline', copy: os === 'ios' ? COPY.infoSilentIos : COPY.infoSilentAndroid },
+          os === 'ios' ? { icon: 'alarm-outline', copy: COPY.needsIos26 } : { icon: 'time-outline', copy: COPY.infoLate },
+        ]
+      : [
+          { icon: 'alarm-outline', copy: COPY.infoAlarm },
+          ...(canTest ? [{ icon: 'play-circle-outline', copy: COPY.infoTest }] : []),
+          ...(soundSource === 'local_speech' ? [{ icon: 'phone-portrait-outline', copy: COPY.infoDeviceVoice }] : []),
+        ];
+  return code ? [...lines, { icon: 'code-slash-outline', copy: COPY.infoCode, params: { code } }] : lines;
+}
 
 const WEEKDAYS = [
   { value: 1, label: { pt: 'Seg', en: 'Mon' }, full: { pt: 'segunda-feira', en: 'Monday' } },
@@ -270,6 +370,9 @@ const editTime = (value) => {
 
 const sameDays = (left, right) => JSON.stringify(left) === JSON.stringify(right);
 
+// A vision can be the alarm phrase (up to 280 characters): labels and notices quote only its start.
+const brief = (text) => (text.length > 60 ? `${text.slice(0, 57).trimEnd()}…` : text);
+
 export default function AffirmationAlarmScreen() {
   const theme = useTheme();
   const navigation = useNavigation();
@@ -278,6 +381,9 @@ export default function AffirmationAlarmScreen() {
   const { state, saveMorningRitualPreferences, addToWakeSequence } = useApp();
   const narration = usePersonalNarration();
   const ritual = state.morningRitual || {};
+  // How this device wakes her; the same answer App.js uses to mount the alarm sync or the reminder sync.
+  const wakeMode = wakeModeForPlatform(Platform);
+  const reminderMode = wakeMode === 'reminder';
   // The sequence is saved as it is edited; time and days stay a draft until the
   // main button. The AlarmKit sound is the saved phrase, re-derived on each edit.
   const items = useMemo(() => wakeSequenceItemsForState(state, lang), [state, lang]);
@@ -300,9 +406,13 @@ export default function AffirmationAlarmScreen() {
   const [pickerTab, setPickerTab] = useState('anchor');
   const [capability, setCapability] = useState(null);
   const [feedback, setFeedback] = useState(null);
+  // The reason the device gave for the last failure: shown only behind ⓘ.
+  const [failureCode, setFailureCode] = useState(null);
+  const [infoOpen, setInfoOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const operationRef = useRef(false);
   const mountedRef = useRef(true);
+  const testTimerRef = useRef(null);
 
   const persistedDays = alarmWeekdaysOrDefault(ritual.weekdays);
   const dirty =
@@ -321,6 +431,7 @@ export default function AffirmationAlarmScreen() {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      clearTimeout(testTimerRef.current);
       narration.stop();
     };
   }, [narration.stop]);
@@ -332,7 +443,7 @@ export default function AffirmationAlarmScreen() {
     } catch (_error) {
       if (mountedRef.current) setCapability({ supported: false, reason: 'capability_error' });
     }
-  }, []);
+  }, [reminderMode]);
 
   useEffect(() => {
     if (!focused) {
@@ -423,11 +534,25 @@ export default function AffirmationAlarmScreen() {
     haptic();
   }, [haptic]);
 
+  // The Celeste voice for the phrase, or undefined: then the device speaks it (soundSource 'local_speech').
+  // Activating and testing share it, so the test rings with the sound the alarm will use.
+  const prepareAlarmVoice = useCallback(
+    () =>
+      alarmVoiceOrDeviceSpeech(async () => {
+        const prepared = await narration.preparePersonal({
+          text: selected.text,
+          lang: selected.lang || lang,
+        });
+        return prepared.ok ? wavBytesToBase64(prepared.bytes) : null;
+      }),
+    [lang, narration, selected]
+  );
+
   const activate = useCallback(async () => {
     if (operationRef.current || !selected || !isValidTime(time) || weekdays.length === 0) return;
     const confirmed = await confirmAsync({
       title: t(COPY.confirmTitle),
-      message: t(COPY.confirmBody, { time, phrase: selected.text }),
+      message: t(COPY.confirmBody, { time, phrase: brief(selected.text) }),
       confirmLabel: t(COPY.confirmAction),
       cancelLabel: t(COPY.cancel),
       destructive: false,
@@ -437,6 +562,7 @@ export default function AffirmationAlarmScreen() {
     operationRef.current = true;
     setBusy(true);
     setFeedback(null);
+    setFailureCode(null);
     let activationStage = 'permission';
     try {
       narration.stop();
@@ -446,6 +572,7 @@ export default function AffirmationAlarmScreen() {
       }
       if (authorization.ok !== true) {
         if (mountedRef.current) {
+          setFailureCode(authorization.reason || null);
           setFeedback(
             authorization.reason === 'authorization_denied'
               ? 'denied'
@@ -458,16 +585,8 @@ export default function AffirmationAlarmScreen() {
         }
         return;
       }
-      activationStage = 'voice';
-      // Without the Celeste voice the device speaks the phrase (soundSource 'local_speech').
-      const audioBase64Wav = await alarmVoiceOrDeviceSpeech(async () => {
-        const prepared = await narration.preparePersonal({
-          text: selected.text,
-          lang: selected.lang || lang,
-        });
-        return prepared.ok ? wavBytesToBase64(prepared.bytes) : null;
-      });
       activationStage = 'schedule';
+      const audioBase64Wav = await prepareAlarmVoice();
       const response = await scheduleAffirmationAlarm({
         time,
         weekdays,
@@ -497,6 +616,7 @@ export default function AffirmationAlarmScreen() {
       }
       if (mountedRef.current) {
         if (response.capability) setCapability(response.capability);
+        setFailureCode(response.reason || null);
         setFeedback(
           response.reason === 'authorization_denied'
             ? 'denied'
@@ -509,21 +629,54 @@ export default function AffirmationAlarmScreen() {
       }
     } catch (_error) {
       if (mountedRef.current) {
-        setFeedback(
-          activationStage === 'permission'
-            ? 'permission_failed'
-            : activationStage === 'voice'
-            ? 'voice_failed'
-            : 'failed'
-        );
+        setFeedback(activationStage === 'permission' ? 'permission_failed' : 'failed');
       }
     } finally {
       operationRef.current = false;
       if (mountedRef.current) setBusy(false);
     }
-  }, [haptic, lang, narration, saveMorningRitualPreferences, selected, t, time, weekdays]);
+  }, [haptic, lang, narration, prepareAlarmVoice, saveMorningRitualPreferences, selected, t, time, weekdays]);
 
-  // Android: the reminder opens the sequence, so no voice is generated here and
+  // "Testar despertador": rings once in 10 s with the exact sound the alarm uses (the device voice when
+  // that is what is scheduled; otherwise the same voice preparation as activating). It saves nothing.
+  const testAlarm = useCallback(async () => {
+    if (operationRef.current || !selected) return;
+    operationRef.current = true;
+    setBusy(true);
+    setFeedback(null);
+    setFailureCode(null);
+    clearTimeout(testTimerRef.current);
+    try {
+      narration.stop();
+      const audioBase64Wav =
+        ritual.reminderEnabled && ritual.wakeSoundSource === 'local_speech'
+          ? undefined
+          : await prepareAlarmVoice();
+      const response = await testAffirmationAlarm({
+        affirmation: selected.text,
+        locale: selected.lang === 'en' ? 'en-US' : 'pt-BR',
+        requestAuthorization: false,
+        audioBase64Wav,
+      });
+      if (!mountedRef.current) return;
+      if (response.ok !== true) {
+        setFailureCode(response.reason || null);
+        setFeedback('test_failed');
+        return;
+      }
+      setFeedback('test_waiting');
+      testTimerRef.current = setTimeout(() => {
+        if (mountedRef.current) setFeedback((current) => (current === 'test_waiting' ? 'test_asked' : current));
+      }, 10000);
+    } catch (_error) {
+      if (mountedRef.current) setFeedback('test_failed');
+    } finally {
+      operationRef.current = false;
+      if (mountedRef.current) setBusy(false);
+    }
+  }, [narration, prepareAlarmVoice, ritual.reminderEnabled, ritual.wakeSoundSource, selected]);
+
+  // Reminder mode: the reminder opens the sequence, so no voice is generated here and
   // notification permission is asked only after this explicit confirmation.
   const activateReminder = useCallback(async () => {
     if (operationRef.current || items.length === 0 || !selected || !isValidTime(time) || weekdays.length === 0) {
@@ -546,6 +699,7 @@ export default function AffirmationAlarmScreen() {
     operationRef.current = true;
     setBusy(true);
     setFeedback(null);
+    setFailureCode(null);
     try {
       const response = await scheduleWakeReminders({ time, weekdays, lang });
       if (response.ok === true) {
@@ -564,6 +718,7 @@ export default function AffirmationAlarmScreen() {
           haptic(true);
         }
       } else if (mountedRef.current) {
+        setFailureCode(response.error || null);
         setFeedback(response.error === 'permission_denied' ? 'denied' : 'failed');
       }
     } catch (_error) {
@@ -621,7 +776,7 @@ export default function AffirmationAlarmScreen() {
       operationRef.current = false;
       if (mountedRef.current) setBusy(false);
     }
-  }, [haptic, lang, saveMorningRitualPreferences, t]);
+  }, [haptic, lang, reminderMode, saveMorningRitualPreferences, t]);
 
   const goBack = useCallback(() => {
     if (operationRef.current) return;
@@ -639,8 +794,25 @@ export default function AffirmationAlarmScreen() {
   );
   const canSaveChoice = !!(selected && isValidTime(time) && weekdays.length > 0);
 
+  const device = deviceStatus(wakeMode, capability);
+  // The green check means it will wake her: never while the device says it cannot or a test just failed.
+  const settledOk = feedback === 'saved_draft' || (alarmSettled && !device && feedback !== 'test_failed');
+  const save = saveAction({
+    web: Platform.OS === 'web',
+    mode: wakeMode,
+    enabled: !!ritual.reminderEnabled,
+    dirty,
+    needsResave: !reminderMode && (!!ritual.alarmSyncError || ritual.wakeSoundSource === 'local_speech'),
+  });
+
   const status = busy
     ? t(COPY.scheduling)
+    : feedback === 'test_waiting'
+    ? t(COPY.testWaiting)
+    : feedback === 'test_asked'
+    ? t(COPY.testAsked)
+    : feedback === 'test_failed'
+    ? t(COPY.testFailed)
     : feedback === 'saved_draft'
     ? t(COPY.savedDraft)
     : permissionOff
@@ -651,22 +823,22 @@ export default function AffirmationAlarmScreen() {
     ? t(COPY.permissionFailed)
     : feedback === 'failed'
     ? t(COPY.failed)
-    : feedback === 'voice_failed'
-    ? t(COPY.voiceFailed)
     : feedback === 'cancel_failed'
     ? t(reminderMode ? COPY.reminderCancelFailed : COPY.cancelFailed)
     : feedback === 'cancelled'
     ? t(reminderMode ? COPY.reminderCancelled : COPY.cancelled)
     : feedback === 'invalid_days'
     ? t(COPY.daysHint)
+    : device
+    ? t(device.copy)
     : ritual.alarmSyncError && !reminderMode
     ? t(COPY.failed)
     : ritual.reminderEnabled && dirty
     ? t(reminderMode ? COPY.reminderChanged : COPY.changed)
     : soundUpdate
-    ? t(COPY.soundUpdate, { phrase: soundUpdate.text })
+    ? t(COPY.soundUpdate, { phrase: brief(soundUpdate.text) })
     : ritual.reminderEnabled
-    ? t(reminderMode ? COPY.reminderActive : COPY.active, { time: ritual.reminderTime || '07:00' })
+    ? t(activeStatus(wakeMode, ritual.wakeSoundSource), { time: ritual.reminderTime || '07:00' })
     : reminderEmpty
     ? t(COPY.emptySequence)
     : !selected
@@ -675,10 +847,6 @@ export default function AffirmationAlarmScreen() {
     ? t(COPY.checking)
     : Platform.OS === 'web'
     ? t(COPY.webUnsupported)
-    : !reminderMode && capability.reason === 'native_module_missing'
-    ? t(COPY.nativeMissing)
-    : capability.supported !== true
-    ? t(reminderMode ? COPY.reminderUnsupported : COPY.unsupported)
     : t(reminderMode ? COPY.reminderReady : COPY.ready);
 
   const sourceLabel = (source) =>
@@ -792,8 +960,7 @@ export default function AffirmationAlarmScreen() {
               ) : (
                 items.map((item, index) => {
                   const position = index + 1;
-                  const shortTitle =
-                    item.title.length > 60 ? `${item.title.slice(0, 57).trimEnd()}…` : item.title;
+                  const shortTitle = brief(item.title);
                   // An active native alarm keeps at least one item; turning it off stays explicit.
                   const lockedLast = ritual.reminderEnabled && items.length === 1;
                   const controls = [
@@ -974,12 +1141,25 @@ export default function AffirmationAlarmScreen() {
               })}
             </View>
 
-            {reminderMode ? (
-              <Text testID="wake-reminder-note" style={[styles.reminderNote, { color: theme.textMuted }]}>
-                {t(COPY.reminderNote)}
-              </Text>
+            {/* How this device wakes her, in one label; the explanation and its limits stay behind ⓘ. */}
+            {wakeMode !== 'none' ? (
+              <View style={[styles.sessionRow, styles.modeRow, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+                <Ionicons name={reminderMode ? 'notifications-outline' : 'alarm-outline'} size={22} color={theme.accent} />
+                <Text testID="wake-mode-label" style={[styles.sessionRowText, { color: theme.text }]}>
+                  {t(modeLabel(wakeMode))}
+                </Text>
+                <Pressable
+                  testID="wake-info"
+                  accessibilityRole="button"
+                  accessibilityLabel={t(COPY.info)}
+                  onPress={() => setInfoOpen(true)}
+                  style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+                >
+                  <Ionicons name="information-circle-outline" size={24} color={theme.textMuted} />
+                </Pressable>
+              </View>
             ) : null}
-            {/* Only where a tap on the reminder opens the app (Android): the AlarmKit alarm opens no address. And
+            {/* Only where a tap on the reminder opens the app: the AlarmKit alarm opens no address. And
                 only with an Anchor Scene: without it there is no session to open. */}
             {reminderMode && hasSession ? (
               <View style={[styles.sessionRow, { borderColor: theme.border, backgroundColor: theme.surface }]}>
@@ -995,39 +1175,44 @@ export default function AffirmationAlarmScreen() {
               </View>
             ) : null}
 
-            <PrimaryButton
-              testID="activate-affirmation-alarm"
-              label={
-                Platform.OS === 'web'
-                  ? COPY.saveChoice
-                  : ritual.reminderEnabled
-                  ? COPY.update
-                  : reminderMode
-                  ? COPY.reminderActivate
-                  : COPY.activate
-              }
-              icon={
-                Platform.OS === 'web'
-                  ? 'checkmark-circle-outline'
-                  : reminderMode
-                  ? 'notifications-outline'
-                  : 'alarm-outline'
-              }
-              disabled={busy || reminderEmpty || (Platform.OS === 'web' ? !canSaveChoice : !canSchedule)}
-              onPress={Platform.OS === 'web' ? saveWebChoice : reminderMode ? activateReminder : activate}
-              style={styles.primaryAction}
-            />
-            {ritual.reminderEnabled ? (
-              <PrimaryButton
-                testID="deactivate-affirmation-alarm"
-                label={reminderMode ? COPY.reminderDeactivate : COPY.deactivate}
-                icon="stop-circle-outline"
-                variant="ghost"
-                disabled={busy}
-                onPress={deactivate}
-                style={styles.secondaryAction}
-              />
-            ) : null}
+            <View style={styles.actions}>
+              {save ? (
+                <PrimaryButton
+                  testID="activate-affirmation-alarm"
+                  label={save.label}
+                  variant={save.variant}
+                  icon={
+                    Platform.OS === 'web' || ritual.reminderEnabled
+                      ? 'checkmark-circle-outline'
+                      : reminderMode
+                      ? 'notifications-outline'
+                      : 'alarm-outline'
+                  }
+                  disabled={busy || reminderEmpty || (Platform.OS === 'web' ? !canSaveChoice : !canSchedule)}
+                  onPress={Platform.OS === 'web' ? saveWebChoice : reminderMode ? activateReminder : activate}
+                />
+              ) : null}
+              {showsAlarmTest(wakeMode, capability) ? (
+                <PrimaryButton
+                  testID="test-affirmation-alarm"
+                  label={COPY.test}
+                  icon="play-circle-outline"
+                  variant="soft"
+                  disabled={busy || !selected || feedback === 'test_waiting'}
+                  onPress={testAlarm}
+                />
+              ) : null}
+              {ritual.reminderEnabled ? (
+                <PrimaryButton
+                  testID="deactivate-affirmation-alarm"
+                  label={reminderMode ? COPY.reminderDeactivate : COPY.deactivate}
+                  icon="stop-circle-outline"
+                  variant="ghost"
+                  disabled={busy}
+                  onPress={deactivate}
+                />
+              ) : null}
+            </View>
 
             <View
               accessibilityLiveRegion="polite"
@@ -1035,9 +1220,9 @@ export default function AffirmationAlarmScreen() {
                 styles.status,
                 {
                   backgroundColor: alpha(
-                    feedback === 'failed' || permissionOff
+                    feedback === 'failed' || feedback === 'test_failed' || permissionOff || device
                       ? theme.danger
-                      : feedback === 'saved_draft' || alarmSettled
+                      : settledOk
                       ? theme.success
                       : theme.warning,
                     0.1
@@ -1047,12 +1232,12 @@ export default function AffirmationAlarmScreen() {
             >
               <Ionicons
                 name={
-                  feedback === 'saved_draft' || alarmSettled
+                  settledOk
                     ? 'checkmark-circle-outline'
                     : 'information-circle-outline'
                 }
                 size={19}
-                color={feedback === 'saved_draft' || alarmSettled ? theme.success : theme.warning}
+                color={settledOk ? theme.success : theme.warning}
               />
               <Text style={[styles.statusText, { color: theme.textMuted }]}>{status}</Text>
             </View>
@@ -1069,6 +1254,47 @@ export default function AffirmationAlarmScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* ⓘ: how this mode wakes her and its limits; the technical code lives only here. */}
+      <Modal visible={infoOpen} transparent animationType="fade" onRequestClose={() => setInfoOpen(false)}>
+        <View accessibilityViewIsModal style={[styles.modalBackdrop, { backgroundColor: alpha('#101827', 0.48) }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t(COPY.close)}
+            onPress={() => setInfoOpen(false)}
+            style={StyleSheet.absoluteFill}
+          />
+          <View testID="wake-info-sheet" style={[styles.infoSheet, { backgroundColor: theme.bg, borderColor: theme.border }]}>
+            <Text accessibilityRole="header" style={[styles.infoTitle, { color: theme.text }]}>
+              {t(modeLabel(wakeMode))}
+            </Text>
+            {infoLines({
+              mode: wakeMode,
+              os: Platform.OS,
+              canTest: showsAlarmTest(wakeMode, capability),
+              soundSource: ritual.reminderEnabled ? ritual.wakeSoundSource : null,
+              code: device?.code || failureCode,
+            }).map((line) => (
+              <View key={line.icon} style={styles.infoLine}>
+                <Ionicons name={line.icon} size={21} color={line.params ? theme.textMuted : theme.accent} />
+                <Text
+                  selectable={!!line.params}
+                  style={[styles.infoText, { color: line.params ? theme.textMuted : theme.text }]}
+                >
+                  {t(line.copy, line.params)}
+                </Text>
+              </View>
+            ))}
+            <PrimaryButton
+              testID="wake-info-close"
+              label={COPY.close}
+              variant="soft"
+              onPress={() => setInfoOpen(false)}
+              style={styles.infoClose}
+            />
+          </View>
+        </View>
+      </Modal>
 
       <Modal visible={pickerOpen} transparent animationType="fade" onRequestClose={() => setPickerOpen(false)}>
         <KeyboardAvoidingView
@@ -1236,16 +1462,20 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   sessionRowText: { flex: 1, fontSize: 15, lineHeight: 21, fontWeight: '700', marginHorizontal: 12 },
-  reminderNote: { fontSize: 13, lineHeight: 20, marginTop: 18, letterSpacing: 0 },
+  modeRow: { marginTop: 24, paddingRight: 4 },
   dayChip: { minWidth: 48, minHeight: 48, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center', margin: 4 },
   dayText: { fontSize: 12, fontWeight: '800', letterSpacing: 0 },
-  primaryAction: { marginTop: 28 },
-  secondaryAction: { marginTop: 12 },
+  actions: { marginTop: 24, gap: 12 },
   status: { borderRadius: 16, padding: 15, flexDirection: 'row', alignItems: 'flex-start', marginTop: 14 },
   statusText: { flex: 1, fontSize: 12.5, lineHeight: 19, marginLeft: 9, letterSpacing: 0 },
   settingsButton: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 8 },
   settingsText: { fontSize: 13, fontWeight: '800', marginLeft: 7, letterSpacing: 0 },
   modalBackdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 18 },
+  infoSheet: { width: '100%', maxWidth: 440, borderWidth: 1, borderRadius: 26, padding: 22 },
+  infoTitle: { fontSize: 21, lineHeight: 27, fontWeight: '800', letterSpacing: -0.25, marginBottom: 6 },
+  infoLine: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 12 },
+  infoText: { flex: 1, fontSize: 14.5, lineHeight: 21, marginLeft: 12, letterSpacing: 0 },
+  infoClose: { marginTop: 20 },
   modalSheet: { width: '100%', maxWidth: 720, height: '82%', borderWidth: 1, borderRadius: 26, overflow: 'hidden' },
   modalHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 20, paddingBottom: 14 },
   modalTitle: { fontSize: 23, lineHeight: 29, fontWeight: '800', letterSpacing: -0.25 },

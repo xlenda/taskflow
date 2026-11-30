@@ -43,6 +43,7 @@ import {
   cancelAffirmationAlarm,
   getAffirmationAlarmCapability,
   scheduleAffirmationAlarm,
+  wakeModeForPlatform,
 } from '../services/affirmationAlarm';
 
 const S = {
@@ -246,7 +247,7 @@ export default function MorningRitualScreen({ route, mode = 'dreams' }) {
   } = useApp();
   const narration = usePersonalNarration();
   const share = useShareSheet();
-  const alarmVisible = mode === 'combined' && RELEASE_FEATURES.affirmationAlarm;
+  const alarmVisible = mode === 'combined' && wakeModeForPlatform(Platform) === 'alarm';
   const cloudDreamEnabled =
     RELEASE_FEATURES.paidCloudProcessing &&
     hasCurrentAdultCloudConsent(state.profile) &&
@@ -925,7 +926,7 @@ export default function MorningRitualScreen({ route, mode = 'dreams' }) {
     const usedByAlarm = ritual.wakeAffirmationId === `ritual:${entryId}`;
     if (
       usedByAlarm &&
-      RELEASE_FEATURES.affirmationAlarm &&
+      wakeModeForPlatform(Platform) === 'alarm' &&
       (Platform.OS === 'ios' || Platform.OS === 'android')
     ) {
       const currentCapability = await getAffirmationAlarmCapability().catch(() => null);

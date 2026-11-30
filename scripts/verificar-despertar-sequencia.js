@@ -454,10 +454,30 @@ assert.ok(
     (context.match(/\baddToWakeSequence,/g) || []).length >= 2,
   'provider precisa migrar, salvar e acrescentar a sequência'
 );
+// Decisão A: "existe alarme nativo" é o MODO do aparelho (AlarmKit só no iOS 26+), não a presença do módulo:
+// no iPhone antigo o lembrete não pode congelar o texto à espera de uma sincronia que não existe lá.
+assert.ok(
+  context.includes("const nativeWakeAlarm = () => wakeModeForPlatform(Platform) === 'alarm';") &&
+    !context.includes('RELEASE_FEATURES.affirmationAlarm'),
+  'provider precisa decidir pelo modo do aparelho (wakeModeForPlatform), não pela bandeira do módulo'
+);
 assert.strictEqual(
-  (context.match(/ritualWithWakeSequence\([^;]*?, \{ nativeAlarm: RELEASE_FEATURES\.affirmationAlarm \}\)/g) || []).length,
+  (context.match(/ritualWithWakeSequence\([^;]*?, \{ nativeAlarm: nativeWakeAlarm\(\) \}\)/g) || []).length,
   2,
   'provider precisa dizer ao ritualWithWakeSequence se existe alarme nativo (salvar e acrescentar)'
+);
+assert.ok(
+  context.includes('if (contentChanged && st.morningRitual.reminderEnabled && nativeWakeAlarm()) {'),
+  'ao carregar, só o alarme nativo marca alarmSyncError; no modo lembrete o texto anda sem erro falso'
+);
+// Conteúdo da frase apagado ou regenerado (id órfão ao carregar): o lembrete é reapontado já com o texto novo e
+// sem erro; só o alarme do AlarmKit espera a sincronia nativa trocar o áudio.
+assert.ok(
+  context.includes('const awaitsNativeSync = st.morningRitual.reminderEnabled && nativeWakeAlarm();') &&
+    context.includes("st.morningRitual.wakeAffirmationText = fallbackWake && !awaitsNativeSync ? fallbackWake.text : '';") &&
+    context.includes('st.morningRitual.alarmSyncError = awaitsNativeSync;') &&
+    !context.includes('st.morningRitual.alarmSyncError = st.morningRitual.reminderEnabled'),
+  'frase órfã no modo lembrete precisa ser reapontada sem alarmSyncError falso'
 );
 assert.ok(
   personal.includes('ritual.wakeCustomText'),
@@ -636,9 +656,10 @@ assert.ok(
 assert.ok(
   alarmScreen.includes('reminderMode ? await cancelWakeReminders() : await cancelAffirmationAlarm()') &&
     alarmScreen.includes("Platform.OS === 'web' ? saveWebChoice : reminderMode ? activateReminder : activate") &&
-    alarmScreen.includes('Pode atrasar alguns minutos; a voz toca quando você abrir.') &&
-    alarmScreen.includes('It may arrive a few minutes late; the voice plays when you open it.'),
-  'Android precisa desligar pelo lembrete e avisar com honestidade que pode atrasar'
+    alarmScreen.includes("pt: 'Pode atrasar alguns minutos.'") &&
+    alarmScreen.includes("en: 'It may arrive a few minutes late.'") &&
+    alarmScreen.includes("pt: 'Avisa no horário e abre sua sequência. A voz toca quando você abre.'"),
+  'Android precisa desligar pelo lembrete e avisar com honestidade (no ⓘ) que pode atrasar'
 );
 
 // 12. Ouvir: a 3ª estrela inicia a voz no mesmo toque. Nada de await entre onFinalStar e o
@@ -707,8 +728,8 @@ assert.ok(
 // (4) No Android nenhum texto alcançável fala em alarme; a permissão só é anunciada quando falta.
 assert.ok(
   alarmScreen.includes('t(reminderMode ? COPY.reminderNoPhrase : COPY.noPhrase)') &&
-    alarmScreen.includes('t(reminderMode ? COPY.reminderUnsupported : COPY.unsupported)') &&
-    alarmScreen.includes("!reminderMode && capability.reason === 'native_module_missing'") &&
+    alarmScreen.includes("if (mode === 'reminder') return { copy: COPY.reminderUnsupported, code };") &&
+    alarmScreen.includes('? t(device.copy)') &&
     reminderActivation.includes("capability?.authorization === 'authorized' ? null : t(COPY.reminderPermissionNote)") &&
     !/reminder\w*:\s*\{\s*pt: '[^']*alarme/i.test(alarmScreen),
   'textos do lembrete Android não podem falar em alarme nem prometer pedido de permissão já concedida'
@@ -794,10 +815,10 @@ for (const [name, block] of [
   ['removeDreamRitual', removeDreamBlock],
 ]) {
   assert.ok(
-    block.includes('usedAsAlarm && RELEASE_FEATURES.affirmationAlarm') &&
+    block.includes('usedAsAlarm && nativeWakeAlarm()') &&
       block.includes('reminderEnabled: false') &&
-      /if \(!RELEASE_FEATURES\.affirmationAlarm\)[\s\S]*reminderRitualAfterDeletion\(/.test(block),
-    `${name}: iPhone desliga o alarme como antes; Android reaponta pelo reminderRitualAfterDeletion`
+      /if \(!nativeWakeAlarm\(\)\)[\s\S]*reminderRitualAfterDeletion\(/.test(block),
+    `${name}: o alarme do iOS 26+ desliga como antes; o lembrete (Android e iPhone antigo) reaponta pelo reminderRitualAfterDeletion`
   );
 }
 

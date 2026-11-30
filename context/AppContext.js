@@ -85,7 +85,13 @@ import { cancelPracticePlanReminders } from '../services/practicePlanReminders';
 import {
   cancelAffirmationAlarm,
   getAffirmationAlarmCapability,
+  wakeModeForPlatform,
 } from '../services/affirmationAlarm';
+
+// Only the AlarmKit alarm (iOS 26+) carries the phrase inside its sound. Older iPhones
+// and Android wake with a reminder that just opens the sequence, so nothing there
+// waits for a native sync.
+const nativeWakeAlarm = () => wakeModeForPlatform(Platform) === 'alarm';
 
 const STORAGE_KEY = '@stella_state_v2';
 const AUXILIARY_STORAGE_KEYS = [
@@ -833,9 +839,11 @@ function mergeDefensivo(parsed) {
     const fallbackWake = personalAlarmContentForState(st).find(
       (item) => item.id !== 'custom' && item.text
     ) || null;
+    // Only an active AlarmKit alarm still holds the old audio and waits for the native sync. A reminder
+    // (Android, older iPhones) just opens the sequence: there the new phrase is confirmed at once.
+    const awaitsNativeSync = st.morningRitual.reminderEnabled && nativeWakeAlarm();
     st.morningRitual.wakeAffirmationId = fallbackWake ? fallbackWake.id : null;
-    st.morningRitual.wakeAffirmationText =
-      fallbackWake && !st.morningRitual.reminderEnabled ? fallbackWake.text : '';
+    st.morningRitual.wakeAffirmationText = fallbackWake && !awaitsNativeSync ? fallbackWake.text : '';
     st.morningRitual.wakeAffirmationLang = fallbackWake ? fallbackWake.lang : st.lang;
     st.morningRitual.wakeNarratorId = null;
     st.morningRitual.wakeSoundSource = null;
@@ -843,7 +851,7 @@ function mergeDefensivo(parsed) {
       // The native AlarmKit may still contain the removed catalog narration.
       // Keep the alarm visible, but force NativeAlarmContentSync to replace it
       // before treating the personal text as confirmed.
-      st.morningRitual.alarmSyncError = st.morningRitual.reminderEnabled;
+      st.morningRitual.alarmSyncError = awaitsNativeSync;
     } else {
       st.morningRitual.reminderEnabled = false;
       st.morningRitual.alarmSyncError = false;
@@ -852,8 +860,8 @@ function mergeDefensivo(parsed) {
     const contentChanged =
       st.morningRitual.wakeAffirmationText !== resolvedWake.text ||
       st.morningRitual.wakeAffirmationLang !== resolvedWake.lang;
-    if (contentChanged && st.morningRitual.reminderEnabled && RELEASE_FEATURES.affirmationAlarm) {
-      // Only the native alarm (iOS) carries the phrase audio; the Android reminder
+    if (contentChanged && st.morningRitual.reminderEnabled && nativeWakeAlarm()) {
+      // Only the native alarm (iOS 26+) carries the phrase audio; the reminder
       // text is generic, so there nothing needs replacing. Keep the last native-confirmed text as the cache. NativeAlarmContentSync
       // must see the difference and replace the actual audio before this cache
       // is advanced to the freshly resolved content.
@@ -2759,7 +2767,7 @@ export function AppProvider({ children }) {
             !String(play?.visionId || '').startsWith(visionPrefix) &&
             play?.visionId !== `anchor:${id}`
         ),
-        ...(usedAsAlarm && RELEASE_FEATURES.affirmationAlarm
+        ...(usedAsAlarm && nativeWakeAlarm()
           ? {
               morningRitual: {
                 ...s.morningRitual,
@@ -2774,9 +2782,9 @@ export function AppProvider({ children }) {
             }
           : {}),
       };
-      // Android: the reminder only opens the sequence, so the phrase is re-pointed
-      // and the reminder turns off only when nothing is left to hear.
-      if (!RELEASE_FEATURES.affirmationAlarm) {
+      // Reminder (Android, older iPhones): it only opens the sequence, so the phrase is
+      // re-pointed and the reminder turns off only when nothing is left to hear.
+      if (!nativeWakeAlarm()) {
         nextState.morningRitual = reminderRitualAfterDeletion(nextState);
       }
       if (usedByPracticePlan) {
@@ -3149,7 +3157,7 @@ export function AppProvider({ children }) {
       if (patch && Object.prototype.hasOwnProperty.call(patch, 'wakeSequence')) {
         return {
           ...s,
-          morningRitual: ritualWithWakeSequence({ ...s, morningRitual: next }, patch.wakeSequence, { nativeAlarm: RELEASE_FEATURES.affirmationAlarm }),
+          morningRitual: ritualWithWakeSequence({ ...s, morningRitual: next }, patch.wakeSequence, { nativeAlarm: nativeWakeAlarm() }),
         };
       }
       return { ...s, morningRitual: next };
@@ -3163,7 +3171,7 @@ export function AppProvider({ children }) {
     setState((s) => {
       const next = appendToWakeSequence(s, entry);
       return next.ok
-        ? { ...s, morningRitual: ritualWithWakeSequence(s, next.sequence, { nativeAlarm: RELEASE_FEATURES.affirmationAlarm }) }
+        ? { ...s, morningRitual: ritualWithWakeSequence(s, next.sequence, { nativeAlarm: nativeWakeAlarm() }) }
         : s;
     });
     return { ok: true };
@@ -3306,7 +3314,7 @@ export function AppProvider({ children }) {
         morningRitual: {
           ...ritual,
           entries: (ritual.entries || []).filter((entry) => entry.id !== target),
-          ...(usedAsAlarm && RELEASE_FEATURES.affirmationAlarm
+          ...(usedAsAlarm && nativeWakeAlarm()
             ? {
                 reminderEnabled: false,
                 wakeAffirmationId: null,
@@ -3317,8 +3325,8 @@ export function AppProvider({ children }) {
             : {}),
         },
       };
-      // Android: re-point the phrase; only an emptied sequence turns the reminder off.
-      if (!RELEASE_FEATURES.affirmationAlarm) {
+      // Reminder: re-point the phrase; only an emptied sequence turns it off.
+      if (!nativeWakeAlarm()) {
         next.morningRitual = reminderRitualAfterDeletion(next);
       }
       return next;

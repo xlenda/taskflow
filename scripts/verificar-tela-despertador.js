@@ -122,8 +122,9 @@ for (const contentId of [
 }
 assert.strictEqual(alarmContentBelongsToManifestation('ritual:d-rich', 'm-rich'), false);
 
-const screen = read('screens/AffirmationAlarmScreen.js');
+const screen = read('screens/AffirmationAlarmScreen.js').replace(/\r\n/g, '\n');
 const activation = screen.slice(screen.indexOf('const activate = useCallback'), screen.indexOf('const deactivate = useCallback'));
+const voicePrep = screen.slice(screen.indexOf('const prepareAlarmVoice = useCallback'), screen.indexOf('const activate = useCallback'));
 const webSave = screen.slice(screen.indexOf('const saveWebChoice = useCallback'), screen.indexOf('const deactivate = useCallback'));
 const cancellation = screen.slice(screen.indexOf('const deactivate = useCallback'), screen.indexOf('const goBack = useCallback'));
 const selection = screen.slice(screen.indexOf('const saveSequence = useCallback'), screen.indexOf('const toggleDay = useCallback'));
@@ -203,12 +204,15 @@ assert.ok(/: permissionOff\s*\? t\(reminderMode \? COPY\.reminderDenied : COPY\.
 assert.ok(screen.includes('O aparelho não confirmou o agendamento. Nada foi salvo'), 'erro honesto ausente');
 assert.ok(
   activation.includes("let activationStage = 'permission'") &&
-    activation.includes("activationStage = 'voice'") &&
     activation.includes("activationStage = 'schedule'") &&
-    activation.includes("? 'permission_failed'") &&
-    activation.includes("? 'voice_failed'") &&
-    activation.includes(": 'failed'"),
-  'falhas de permissao, voz e agendamento precisam ter diagnosticos distintos'
+    activation.includes("activationStage === 'permission' ? 'permission_failed' : 'failed'"),
+  'falhas de permissao e de agendamento precisam ter diagnosticos distintos'
+);
+// Decisão B: a voz da nuvem nunca mais derruba a ativação (cai para a fala do aparelho), então não existe
+// estado "voz falhou": o caminho morto saiu e a linha de estado diz em palavras que a voz do aparelho está em uso.
+assert.ok(
+  !/voice_failed|voiceFailed|activationStage = 'voice'/.test(screen),
+  'o caminho morto de "voz falhou" precisa sair da tela'
 );
 assert.ok(
   screen.includes("feedback === 'permission_failed'") &&
@@ -216,24 +220,26 @@ assert.ok(
   'falha ao consultar permissao precisa de mensagem propria'
 );
 assert.ok(
-  activation.includes('narration.preparePersonal') &&
-    activation.includes('wavBytesToBase64(prepared.bytes)') &&
+  voicePrep.includes('alarmVoiceOrDeviceSpeech(') &&
+    voicePrep.includes('narration.preparePersonal') &&
+    voicePrep.includes('wavBytesToBase64(prepared.bytes)') &&
+    activation.includes('const audioBase64Wav = await prepareAlarmVoice();') &&
     activation.includes('audioBase64Wav,'),
   'o alarme real precisa receber a mesma voz neural escolhida na prévia'
 );
 assert.ok(
-  activation.indexOf('narration.preparePersonal') < activation.indexOf('await scheduleAffirmationAlarm'),
+  activation.indexOf('await prepareAlarmVoice()') < activation.indexOf('await scheduleAffirmationAlarm'),
   'a voz neural precisa estar pronta antes de tocar no agendamento nativo'
 );
 assert.ok(
   activation.indexOf('await requestAffirmationAlarmAuthorization()') <
-    activation.indexOf('narration.preparePersonal'),
+    activation.indexOf('await prepareAlarmVoice()'),
   'permissao negada nao pode consumir uma geracao de voz paga'
 );
 assert.ok(!/elevenlabs|voiceIdentifier|EXPO_PUBLIC_ELEVEN/i.test(screen), 'despertador não pode expor segredo de voz');
 
 assert.ok(
-  activation.indexOf('await confirmAsync') < activation.indexOf('narration.preparePersonal'),
+  activation.indexOf('await confirmAsync') < activation.indexOf('await prepareAlarmVoice()'),
   'ativacao nativa deve pedir confirmacao antes de gerar audio ou solicitar permissao'
 );
 assert.ok(
@@ -257,6 +263,299 @@ assert.ok(
     screen.includes('Salvar minha escolha'),
   'o CTA web precisa confirmar a escolha em vez de parecer inerte'
 );
+
+// ---------------------------------------------------------------------------------------------------------
+// Tarefa 16 — a tela escolhe o modo pelo aparelho, testa o despertador e diz o estado em palavras.
+// As regras são funções puras exportadas pela própria tela; aqui elas rodam de verdade (tudo o que a tela
+// importa vira um dublê inerte) com capacidades vindas do adaptador real.
+// ---------------------------------------------------------------------------------------------------------
+function loadWithMocks(relativePath, mockFor) {
+  const filename = path.join(root, relativePath);
+  const loaded = new Module(filename, module);
+  loaded.filename = filename;
+  loaded.paths = Module._nodeModulePaths(path.dirname(filename));
+  const code = compile(relativePath);
+  const originalLoad = Module._load;
+  Module._load = (request, parent, isMain) => {
+    if (request.startsWith('@babel/runtime')) return originalLoad(request, parent, isMain);
+    return mockFor(request, () => originalLoad(request, parent, isMain));
+  };
+  try {
+    loaded._compile(code, filename);
+  } finally {
+    Module._load = originalLoad;
+  }
+  return loaded.exports;
+}
+const inert = new Proxy(function inertDouble() {}, {
+  get: (_target, key) => (key === '__esModule' ? true : typeof key === 'symbol' ? undefined : inert),
+  apply: () => inert,
+  construct: () => inert,
+});
+const rules = loadWithMocks('screens/AffirmationAlarmScreen.js', () => inert);
+const alarmService = loadWithMocks('services/affirmationAlarm.js', (request, real) =>
+  request === 'expo-modules-core'
+    ? { requireOptionalNativeModule: () => null }
+    : request === 'react-native'
+    ? { NativeModules: {}, Platform: { OS: 'web' } }
+    : real()
+);
+const fakeNative = (authorization) => ({
+  getCapability: async () => ({ supported: true, authorization, apiVersion: '2', scheduledAlarmIds: [] }),
+  requestAuthorization: async () => ({ authorization }),
+  schedule: async () => ({ ok: true }),
+  cancel: async () => ({ ok: true }),
+  test: async () => ({ ok: true }),
+});
+const capabilityOf = (platform, nativeModule) =>
+  alarmService.createAffirmationAlarmAdapter({ platform, getNativeModule: () => nativeModule }).getCapability();
+const isCopy = (copy) =>
+  !!copy && typeof copy.pt === 'string' && typeof copy.en === 'string' && copy.pt.length >= 6 && copy.en.length >= 5;
+const saysAlarm = (copy) => /alarm/i.test(`${copy.pt} ${copy.en}`); // pega "alarme" e "alarm"
+
+async function verifyWakeRules() {
+  // (A) O modo vem do aparelho, dentro da tela; nenhuma tela nem o provider usa mais a bandeira do módulo.
+  const component = screen.slice(screen.indexOf('export default function AffirmationAlarmScreen'));
+  assert.ok(
+    component.includes('const wakeMode = wakeModeForPlatform(Platform);') &&
+      component.includes("const reminderMode = wakeMode === 'reminder';") &&
+      !/^const reminderMode\b/m.test(screen),
+    'reminderMode precisa vir de wakeModeForPlatform, dentro da tela (iPhone abaixo do iOS 26 = lembrete)'
+  );
+  for (const file of [
+    'screens/AffirmationAlarmScreen.js',
+    'screens/HomeScreen.js',
+    'screens/MorningRitualScreen.js',
+    'context/AppContext.js',
+  ]) {
+    assert.ok(
+      !read(file).includes('RELEASE_FEATURES.affirmationAlarm'),
+      `${file} ainda decide pelo módulo do alarme em vez do modo do aparelho (wakeModeForPlatform)`
+    );
+  }
+  assert.ok(
+    read('screens/HomeScreen.js').includes(
+      "t(wakeModeForPlatform(Platform) === 'alarm' ? S.morningActive : S.wakeReminderActive"
+    ),
+    'a Home só diz "Despertador ativo" onde existe alarme de verdade'
+  );
+
+  // Capacidades reais, uma por motivo.
+  const { test: _noTest, ...nativeWithoutTest } = fakeNative('authorized');
+  const ready = await capabilityOf({ OS: 'ios', Version: '26.0' }, fakeNative('authorized'));
+  const denied = await capabilityOf({ OS: 'ios', Version: '26.0' }, fakeNative('denied'));
+  const byReason = {
+    ios_version_unsupported: await capabilityOf({ OS: 'ios', Version: '18.5' }, fakeNative('authorized')),
+    native_module_missing: await capabilityOf({ OS: 'ios', Version: '26.0' }, null),
+    native_module_incomplete: await capabilityOf({ OS: 'ios', Version: '26.0' }, nativeWithoutTest),
+    // O módulo montado com SDK anterior ao iOS 26 responde isto (CelesteAffirmationAlarmModule.swift).
+    alarmkit_sdk_unavailable: await capabilityOf(
+      { OS: 'ios', Version: '26.0' },
+      {
+        ...fakeNative('authorized'),
+        getCapability: async () => ({ supported: false, reason: 'alarmkit_sdk_unavailable' }),
+      }
+    ),
+  };
+  assert.strictEqual(ready.canTest, true);
+  assert.strictEqual(denied.authorization, 'denied');
+
+  // Passo 1: cada motivo tem texto em pt e en e nenhum cai no genérico; o código técnico fica só atrás do ⓘ.
+  const generic = rules.deviceStatus('alarm', { supported: false, reason: 'motivo_que_ninguem_previu' });
+  assert.ok(isCopy(generic.copy), 'motivo desconhecido ainda precisa de uma frase');
+  assert.strictEqual(rules.deviceStatus('alarm', ready), null, 'aparelho pronto não tem motivo a dizer');
+  assert.strictEqual(rules.deviceStatus('alarm', null), null);
+  const spoken = new Map();
+  for (const [reason, capability] of Object.entries(byReason)) {
+    assert.strictEqual(capability.reason, reason, `o adaptador deixou de devolver ${reason}`);
+    const status = rules.deviceStatus('alarm', capability);
+    assert.ok(status && isCopy(status.copy), `motivo ${reason} sem texto em pt e en`);
+    assert.notStrictEqual(status.copy, generic.copy, `motivo ${reason} cai na frase genérica`);
+    assert.notStrictEqual(status.copy.pt, status.copy.en, `motivo ${reason} com o mesmo texto nos dois idiomas`);
+    assert.ok(
+      !/[a-z]+_[a-z_]+/.test(`${status.copy.pt} ${status.copy.en}`),
+      `motivo ${reason}: o código técnico não pode aparecer na frase`
+    );
+    assert.strictEqual(status.code, reason, `motivo ${reason}: o código precisa seguir para o ⓘ`);
+    spoken.set(reason, status.copy);
+  }
+  assert.strictEqual(
+    new Set(
+      ['ios_version_unsupported', 'native_module_missing', 'native_module_incomplete'].map((reason) => spoken.get(reason))
+    ).size,
+    3,
+    'versão do iOS, módulo ausente e módulo incompleto precisam de frases diferentes'
+  );
+  const deniedStatus = rules.deviceStatus('alarm', denied);
+  assert.ok(
+    deniedStatus &&
+      isCopy(deniedStatus.copy) &&
+      deniedStatus.copy !== generic.copy &&
+      /Alarmes/.test(deniedStatus.copy.pt) &&
+      /Alarm/.test(deniedStatus.copy.en),
+    'permissão negada precisa de frase própria'
+  );
+  // Voz do aparelho em uso: dita em palavras na linha de estado (decisão B).
+  const withPhoneVoice = rules.activeStatus('alarm', 'local_speech');
+  assert.ok(
+    isCopy(withPhoneVoice) &&
+      withPhoneVoice !== rules.activeStatus('alarm', 'neural_wav') &&
+      /voz do aparelho/.test(withPhoneVoice.pt) &&
+      /phone[’']s voice/.test(withPhoneVoice.en) &&
+      withPhoneVoice.pt.includes('{time}') &&
+      withPhoneVoice.en.includes('{time}') &&
+      !/local_speech/.test(`${withPhoneVoice.pt} ${withPhoneVoice.en}`),
+    'voz do aparelho em uso precisa ser dita em palavras, em pt e en'
+  );
+  assert.strictEqual(rules.activeStatus('alarm', null), rules.activeStatus('alarm', 'neural_wav'));
+  assert.ok(
+    screen.includes('t(activeStatus(wakeMode, ritual.wakeSoundSource), {') &&
+      screen.includes('const device = deviceStatus(wakeMode, capability);') &&
+      /: device\n\s+\? t\(device\.copy\)/.test(screen),
+    'a linha de estado precisa usar as regras testadas aqui'
+  );
+  // O código técnico só existe dentro da folha do ⓘ.
+  const sheetAt = screen.indexOf('testID="wake-info-sheet"');
+  assert.ok(sheetAt > 0 && screen.includes('testID="wake-info"'), 'botão ⓘ e a folha dele ausentes');
+  assert.ok(
+    !/\.code\b/.test(screen.slice(screen.indexOf('const status = busy'), screen.indexOf('const sourceLabel ='))),
+    'a linha de estado não pode mostrar o código técnico'
+  );
+
+  // Passo 1 + decisão E: "Testar despertador" só no modo alarme e só com canTest.
+  assert.strictEqual(rules.showsAlarmTest('alarm', ready), true);
+  for (const [mode, capability, why] of [
+    ['alarm', denied, 'permissão negada (canTest falso)'],
+    ['alarm', byReason.native_module_incomplete, 'nativo sem `test`'],
+    ['alarm', { supported: true }, 'capacidade sem canTest'],
+    ['alarm', null, 'capacidade ainda não lida'],
+    ['reminder', ready, 'modo lembrete'],
+    ['none', ready, 'site'],
+  ]) {
+    assert.strictEqual(rules.showsAlarmTest(mode, capability), false, `botão de teste aparecendo com ${why}`);
+  }
+  assert.strictEqual((screen.match(/testID="test-affirmation-alarm"/g) || []).length, 1);
+  assert.ok(
+    /\{showsAlarmTest\(wakeMode, capability\) \? \(\s*<PrimaryButton\s+testID="test-affirmation-alarm"/.test(screen),
+    'o botão de teste precisa nascer de showsAlarmTest (modo alarme + canTest)'
+  );
+  const testing = screen.slice(
+    screen.indexOf('const testAlarm = useCallback'),
+    screen.indexOf('const activateReminder = useCallback')
+  );
+  assert.ok(
+    testing.includes('await testAffirmationAlarm({') &&
+      testing.includes('affirmation: selected.text') &&
+      testing.includes('audioBase64Wav,') &&
+      // O som exato: a fala do aparelho quando é ela que está agendada; senão a mesma preparação do ativar.
+      testing.includes("ritual.wakeSoundSource === 'local_speech'") &&
+      testing.includes(': await prepareAlarmVoice()') &&
+      testing.indexOf("setFeedback('test_waiting')") > testing.indexOf('await testAffirmationAlarm({') &&
+      /setTimeout\([\s\S]*'test_asked'[\s\S]*, 10000\)/.test(testing) &&
+      !/scheduleAffirmationAlarm|saveMorningRitualPreferences/.test(testing),
+    'o teste toca em 10 s com o som que será usado, sem mexer no alarme salvo'
+  );
+  assert.ok(
+    /feedback === 'test_waiting'\s+\? t\(COPY\.testWaiting\)/.test(screen) &&
+      /feedback === 'test_asked'\s+\? t\(COPY\.testAsked\)/.test(screen) &&
+      screen.includes("testWaiting: { pt: 'Toca em 10 s', en: 'Rings in 10 s' }") &&
+      screen.includes("testAsked: { pt: 'Tocou?', en: 'Did it ring?' }") &&
+      screen.includes("test: { pt: 'Testar despertador', en: 'Test alarm' }"),
+    'o teste fala em uma linha: "Toca em 10 s" e depois "Tocou?"'
+  );
+
+  // Passo 1 + decisão F: no modo lembrete o rótulo principal é "Lembrete com som" e nada fala em alarme.
+  assert.deepStrictEqual(rules.modeLabel('reminder'), { pt: 'Lembrete com som', en: 'Reminder with sound' });
+  assert.ok(isCopy(rules.modeLabel('alarm')) && rules.modeLabel('alarm') !== rules.modeLabel('reminder'));
+  const reminderSpoken = [
+    rules.modeLabel('reminder'),
+    rules.activeStatus('reminder', null),
+    rules.activeStatus('reminder', 'local_speech'),
+    rules.deviceStatus('reminder', { supported: true, authorization: 'denied', canSchedule: false }).copy,
+    rules.deviceStatus('reminder', { supported: false, reason: 'unsupported' }).copy,
+    ...[
+      { enabled: false, dirty: false },
+      { enabled: true, dirty: true },
+      { enabled: true, dirty: false, needsResave: true },
+    ].map((state) => rules.saveAction({ web: false, mode: 'reminder', ...state }).label),
+  ];
+  for (const copy of reminderSpoken) {
+    assert.ok(isCopy(copy), 'texto do modo lembrete sem pt/en');
+    assert.ok(!saysAlarm(copy), `modo lembrete não pode falar em alarme: ${JSON.stringify(copy)}`);
+  }
+  assert.ok(
+    /testID="wake-mode-label"[^>]*>\s*\{t\(modeLabel\(wakeMode\)\)\}/.test(screen),
+    'o rótulo do modo precisa aparecer na tela'
+  );
+  // No ⓘ: não toca no modo silencioso nem em Foco (iPhone); no Android, nem em Não Perturbe.
+  const linesText = (lines, lang) => lines.map((line) => line.copy[lang]).join(' | ');
+  const iosReminder = rules.infoLines({ mode: 'reminder', os: 'ios' });
+  assert.ok(iosReminder.every((line) => isCopy(line.copy) && typeof line.icon === 'string'));
+  assert.ok(
+    /modo silencioso nem em Foco/.test(linesText(iosReminder, 'pt')) &&
+      /silent mode or Focus/.test(linesText(iosReminder, 'en')),
+    'ⓘ do lembrete no iPhone precisa dizer que não toca no modo silencioso nem em Foco'
+  );
+  assert.ok(/iOS 26/.test(linesText(iosReminder, 'pt')), 'ⓘ do lembrete no iPhone diz o que falta para o alarme');
+  const androidReminder = rules.infoLines({ mode: 'reminder', os: 'android' });
+  assert.ok(
+    /Não Perturbe/.test(linesText(androidReminder, 'pt')) &&
+      !/Foco|iOS/.test(linesText(androidReminder, 'pt')) &&
+      /atrasar alguns minutos/.test(linesText(androidReminder, 'pt')) &&
+      /a few minutes late/.test(linesText(androidReminder, 'en')),
+    'ⓘ do lembrete no Android: Não Perturbe e o atraso possível, sem falar do iPhone'
+  );
+  const alarmInfo = rules.infoLines({ mode: 'alarm', os: 'ios' });
+  assert.ok(
+    alarmInfo.length > 0 &&
+      !alarmInfo.some((line) => line.params) &&
+      !/aparelho lê/.test(linesText(alarmInfo, 'pt')),
+    'sem código e sem voz do aparelho, o ⓘ não inventa essas linhas'
+  );
+  const alarmInfoFull = rules.infoLines({
+    mode: 'alarm',
+    os: 'ios',
+    soundSource: 'local_speech',
+    code: 'native_module_missing',
+  });
+  assert.ok(/aparelho lê/.test(linesText(alarmInfoFull, 'pt')) && /phone reads/.test(linesText(alarmInfoFull, 'en')));
+  assert.deepStrictEqual(alarmInfoFull.at(-1).params, { code: 'native_module_missing' }, 'o código técnico vai para o ⓘ');
+  assert.ok(alarmInfoFull.at(-1).copy.pt.includes('{code}') && alarmInfoFull.at(-1).copy.en.includes('{code}'));
+  assert.ok(
+    screen.includes('infoLines({') && screen.indexOf('t(line.copy, line.params)') > sheetAt,
+    'a folha do ⓘ precisa mostrar as linhas testadas aqui'
+  );
+  assert.ok(!screen.includes('testID="wake-reminder-note"'), 'a explicação do lembrete mora no ⓘ, não solta na tela');
+
+  // Decisão F: trocar hora ou dias com ele ligado mostra "Salvar alterações" em destaque.
+  for (const mode of ['alarm', 'reminder']) {
+    assert.deepStrictEqual(
+      rules.saveAction({ web: false, mode, enabled: true, dirty: true, needsResave: false }),
+      { label: { pt: 'Salvar alterações', en: 'Save changes' }, variant: 'solid' },
+      `${mode}: alteração não salva precisa do botão em destaque`
+    );
+    assert.strictEqual(
+      rules.saveAction({ web: false, mode, enabled: true, dirty: false, needsResave: false }),
+      null,
+      `${mode}: sem nada a salvar, o botão não concorre com o resto`
+    );
+    assert.strictEqual(rules.saveAction({ web: false, mode, enabled: false, dirty: false }).variant, 'solid');
+  }
+  // Decisão D: a voz da Celeste só é tentada de novo quando ela salva de novo (botão discreto, sem gatilho automático).
+  assert.deepStrictEqual(
+    rules.saveAction({ web: false, mode: 'alarm', enabled: true, dirty: false, needsResave: true }),
+    { label: { pt: 'Salvar de novo', en: 'Save again' }, variant: 'soft' }
+  );
+  assert.strictEqual(
+    rules.saveAction({ web: true, mode: 'none', enabled: false, dirty: false }).label.pt,
+    'Salvar minha escolha'
+  );
+  assert.ok(
+    screen.includes('const save = saveAction({') &&
+      /\{save \? \(\s*<PrimaryButton\s+testID="activate-affirmation-alarm"/.test(screen),
+    'o botão principal precisa nascer de saveAction'
+  );
+}
 
 const morning = read('screens/MorningRitualScreen.js');
 assert.ok(morning.includes("mode = 'dreams'"), 'ritual deve abrir em modo somente sonhos');
@@ -318,4 +617,10 @@ assert.ok(
   'sincronização nativa deve usar o mesmo resolvedor validado mostrado na tela'
 );
 
-process.stdout.write('Tela de despertador separada, transacional e recorrente aprovada\n');
+verifyWakeRules().then(
+  () => process.stdout.write('Tela de despertador separada, transacional e recorrente aprovada\n'),
+  (error) => {
+    console.error(error);
+    process.exit(1);
+  }
+);

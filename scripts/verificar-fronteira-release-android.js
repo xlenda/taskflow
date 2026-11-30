@@ -130,7 +130,8 @@ assert.ok(
   'Android wake-up must use ordinary notifications, never the exact alarm module'
 );
 assert.ok(
-  alarmScreen.includes('const reminderMode = !RELEASE_FEATURES.affirmationAlarm') &&
+  alarmScreen.includes('const wakeMode = wakeModeForPlatform(Platform);') &&
+    alarmScreen.includes("const reminderMode = wakeMode === 'reminder';") &&
     alarmScreen.includes('reminderMode ? await cancelWakeReminders() : await cancelAffirmationAlarm()'),
   'Without AlarmKit the wake-up must schedule and cancel only ordinary reminders'
 );
@@ -193,7 +194,7 @@ assert.ok(
   'Narration controls follow the voice boundary (cloudNarration); the Living Mirror stays website-only'
 );
 assert.ok(
-  morning.includes("const alarmVisible = mode === 'combined' && RELEASE_FEATURES.affirmationAlarm") &&
+  morning.includes("const alarmVisible = mode === 'combined' && wakeModeForPlatform(Platform) === 'alarm'") &&
     morning.includes('{RELEASE_FEATURES.wakeSequence ? (') &&
     morning.includes('testID="add-to-wake-sonho"'),
   'Android store build must omit the legacy native alarm toggle and keep the dream wake-up shortcut'

@@ -350,7 +350,17 @@ async function main() {
     affirmation: 'A valid phrase.',
     audioBase64Wav: 'A'.repeat(service.AFFIRMATION_ALARM_MAX_WAV_BASE64_CHARS + 4),
   });
-  assert.strictEqual(oversizedAudio.reason, 'audio_base64_wav_too_large');
+  // Decisão C: voz grande demais para o som do sistema não derruba o alarme nem atravessa a ponte:
+  // agenda com a fala do aparelho.
+  assert.deepStrictEqual(
+    { ok: oversizedAudio.ok, soundSource: oversizedAudio.soundSource },
+    { ok: true, soundSource: 'local_speech' },
+    'WAV grande demais precisa cair para a fala do aparelho'
+  );
+  assert.ok(
+    !('audioBase64Wav' in calls.filter(([name]) => name === 'schedule').at(-1)[1]),
+    'WAV grande demais nunca deve atravessar a ponte nativa'
+  );
 
   const neuralWav = makePCM16WavBase64();
   const neuralScheduled = await ios.schedule({
@@ -504,6 +514,69 @@ async function main() {
   assert.ok(!('audioBase64Wav' in spokenPayload), 'sem voz da nuvem o WAV não atravessa a ponte');
   assert.strictEqual(spoken.soundSource, 'local_speech', 'o resultado guarda a fala do aparelho');
 
+  // Decisão C: voz lenta passa dos 29 s que o som do sistema aceita (`affirmation_audio_too_long`) →
+  // UMA segunda tentativa com a fala do aparelho, no adaptador (vale para a tela, o teste e a sincronia).
+  const slowCalls = [];
+  const slowNative = (speechAlsoTooLong, reason = 'affirmation_audio_too_long') => {
+    const ring = (name) => async (payload) => {
+      slowCalls.push([name, payload]);
+      return payload.audioBase64Wav || speechAlsoTooLong
+        ? { ok: false, alarmId: payload.alarmId, reason }
+        : { ok: true, alarmId: payload.alarmId, soundSource: 'local_speech' };
+    };
+    return {
+      ...deviceNative,
+      async getCapability() {
+        return {
+          supported: true,
+          authorization: 'authorized',
+          apiVersion: '2',
+          scheduledAlarmIds: [service.DEFAULT_AFFIRMATION_ALARM_ID],
+        };
+      },
+      schedule: ring('schedule'),
+      test: ring('test'),
+    };
+  };
+  const slowInput = { time: '06:50', affirmation: 'Eu acordo com calma.', locale: 'pt-BR', audioBase64Wav: neuralWav };
+  const slowVoice = loadService({ platform: { OS: 'ios', Version: '26.0' }, nativeModule: slowNative(false) });
+  for (const [name, run] of [
+    ['schedule', () => slowVoice.scheduleAffirmationAlarm(slowInput)],
+    ['schedule', () => slowVoice.replaceScheduledAffirmationAlarm(slowInput)],
+    ['test', () => slowVoice.testAffirmationAlarm(slowInput)],
+  ]) {
+    slowCalls.length = 0;
+    const result = await run();
+    assert.deepStrictEqual(
+      { ok: result.ok, soundSource: result.soundSource },
+      { ok: true, soundSource: 'local_speech' },
+      `${name}: voz longa demais precisa agendar com a fala do aparelho em vez de falhar`
+    );
+    assert.deepStrictEqual(
+      slowCalls.map(([called, payload]) => [called, 'audioBase64Wav' in payload]),
+      [[name, true], [name, false]],
+      `${name}: uma tentativa com a voz da Celeste e uma, só uma, com a fala do aparelho`
+    );
+    const { audioBase64Wav: _slowWav, ...firstWithoutWav } = slowCalls[0][1];
+    assert.deepStrictEqual(slowCalls[1][1], firstWithoutWav, `${name}: a segunda tentativa muda só o som`);
+  }
+  // A fala do aparelho também longa demais: falha com o motivo real, sem laço.
+  slowCalls.length = 0;
+  const stillSlow = await loadService({
+    platform: { OS: 'ios', Version: '26.0' },
+    nativeModule: slowNative(true),
+  }).scheduleAffirmationAlarm(slowInput);
+  assert.deepStrictEqual([stillSlow.ok, stillSlow.reason], [false, 'affirmation_audio_too_long']);
+  assert.strictEqual(slowCalls.length, 2, 'a queda para a fala do aparelho acontece uma vez só');
+  // Outro motivo não ganha segunda tentativa.
+  slowCalls.length = 0;
+  const brokenWav = await loadService({
+    platform: { OS: 'ios', Version: '26.0' },
+    nativeModule: slowNative(false, 'invalid_neural_wav'),
+  }).scheduleAffirmationAlarm(slowInput);
+  assert.deepStrictEqual([brokenWav.ok, brokenWav.reason], [false, 'invalid_neural_wav']);
+  assert.strictEqual(slowCalls.length, 1, 'só a voz longa demais cai para a fala do aparelho');
+
   // Quem ativa (tela) e quem sincroniza (App) passam pela mesma queda e nunca desistem por falta de voz.
   const appSource = fs.readFileSync(path.join(root, 'App.js'), 'utf8').replace(/\r\n/g, '\n');
   const prepareNeural = appSource.slice(
@@ -613,15 +686,22 @@ async function main() {
   const screenSource = fs
     .readFileSync(path.join(root, 'screens', 'AffirmationAlarmScreen.js'), 'utf8')
     .replace(/\r\n/g, '\n');
+  // A preparação da voz é uma só (ativar e testar usam a mesma) e sempre passa pela queda.
+  const voicePrep = screenSource.slice(
+    screenSource.indexOf('const prepareAlarmVoice = useCallback'),
+    screenSource.indexOf('const activate = useCallback')
+  );
   const activation = screenSource.slice(
     screenSource.indexOf('const activate = useCallback'),
-    screenSource.indexOf('const activateReminder = useCallback')
+    screenSource.indexOf('const testAlarm = useCallback')
   );
   assert.ok(
-    activation.includes('await alarmVoiceOrDeviceSpeech(') &&
-      !activation.includes("setFeedback('voice_failed')") &&
+    voicePrep.includes('alarmVoiceOrDeviceSpeech(async () => {') &&
+      (screenSource.match(/narration\.preparePersonal\(/g) || []).length === 1 &&
+      !screenSource.includes('voice_failed') &&
       (activation.match(/\baudioBase64Wav\b/g) || []).length === 2 &&
-      activation.indexOf('await alarmVoiceOrDeviceSpeech(') < activation.indexOf('await scheduleAffirmationAlarm('),
+      activation.includes('const audioBase64Wav = await prepareAlarmVoice();') &&
+      activation.indexOf('await prepareAlarmVoice()') < activation.indexOf('await scheduleAffirmationAlarm('),
     'ativar desiste quando a voz da nuvem falha (precisa agendar com a fala do aparelho)'
   );
 

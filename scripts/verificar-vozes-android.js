@@ -1292,6 +1292,8 @@ async function main() {
         '../constants/content': { CATEGORIES: [], categoryMeta: () => ({ accent: 0, icon: 'leaf' }) },
         '../constants/brand': { APP_NAME: 'Celeste' },
         '../constants/releaseFeatures': { RELEASE_FEATURES: flags },
+        // A Home só pergunta o modo do despertar para o rótulo do cartão ("Despertador ativo" x "Lembrete").
+        '../services/affirmationAlarm': { wakeModeForPlatform: (device) => (device.OS === 'android' ? 'reminder' : 'alarm') },
         '../constants/i18n': { txt: (value) => (value && value.pt) || value, tr: (value) => value.pt, detectLang: () => 'pt' },
         '../utils/colors': { accentAt: () => '#123456', alpha: () => '#123456' },
         '../utils/date': { todayISO: () => '2026-10-21' },

@@ -337,7 +337,8 @@ assert.ok(
 assert.ok(
   context.includes('const resolvedWake = resolvePersonalAlarmContent(st)') &&
     context.includes('const fallbackWake = personalAlarmContentForState(st).find(') &&
-    context.includes('st.morningRitual.alarmSyncError = st.morningRitual.reminderEnabled') &&
+    context.includes('const awaitsNativeSync = st.morningRitual.reminderEnabled && nativeWakeAlarm();') &&
+    context.includes('st.morningRitual.alarmSyncError = awaitsNativeSync;') &&
     context.includes('st.morningRitual.reminderEnabled = false'),
   'conteúdo órfão deve forçar substituição pessoal validada ou desativar o alarme'
 );

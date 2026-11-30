@@ -28,6 +28,7 @@ import {
   hasCurrentCloudConsentVersion,
 } from '../constants/cloudConsent';
 import { RELEASE_FEATURES } from '../constants/releaseFeatures';
+import { wakeModeForPlatform } from '../services/affirmationAlarm';
 import { accentAt, alpha } from '../utils/colors';
 import { todayISO } from '../utils/date';
 import { confirmAsync } from '../utils/confirm';
@@ -915,7 +916,7 @@ export default function HomeScreen() {
                 style={[th.typography.bodySm, styles.morningSub, { color: th.textMuted }]}
               >
                 {morningRitual.reminderEnabled
-                  ? t(RELEASE_FEATURES.affirmationAlarm ? S.morningActive : S.wakeReminderActive, {
+                  ? t(wakeModeForPlatform(Platform) === 'alarm' ? S.morningActive : S.wakeReminderActive, {
                       time: morningRitual.reminderTime || '07:00',
                     })
                   : hasWakeSequence
