@@ -481,6 +481,46 @@ async function main() {
       'Minha visão já está em movimento.',
       'Eu avanço hoje.',
     ]);
+
+    // At the time limit (60 s in the check-in) the website ends the listening like stop() and keeps what was heard:
+    // a short grace (<= 3 s, like the native FINAL_RESULT_GRACE) for onresult, then recognition_timeout.
+    class HeardAtLimit {
+      constructor() {
+        this.abort = () => {};
+      }
+      start() {}
+      stop() {
+        Promise.resolve().then(() =>
+          this.onresult?.({ resultIndex: 0, results: [[{ transcript: 'Hoje foi um dia leve', confidence: 0.9 }]] })
+        );
+      }
+    }
+    class SilentAtLimit {
+      constructor() {
+        this.abort = () => {};
+      }
+      start() {}
+      stop() {}
+    }
+    const timers = [];
+    const realTimer = globalThis.setTimeout;
+    globalThis.setTimeout = (fn, delay, ...rest) => {
+      timers.push(delay);
+      return realTimer(fn, 0, ...rest); // the limit and the grace arrive at once
+    };
+    try {
+      globalThis.SpeechRecognition = HeardAtLimit;
+      const atLimit = await web.recognize({ locale: 'pt-BR', maxSeconds: 60 });
+      assert.deepStrictEqual(atLimit.candidates, ['Hoje foi um dia leve'], 'no limite de tempo o site guarda o que ouviu');
+      globalThis.SpeechRecognition = SilentAtLimit;
+      timers.length = 0;
+      await assert.rejects(web.recognize({ locale: 'pt-BR', maxSeconds: 60 }), (error) => error.code === 'recognition_timeout');
+      const grace = timers.filter((delay) => delay !== 60_000);
+      assert.ok(timers.includes(60_000) && grace.length === 1 && grace[0] > 0 && grace[0] <= 3000, `espera curta pelo texto final (${timers})`);
+    } finally {
+      globalThis.setTimeout = realTimer;
+      globalThis.SpeechRecognition = FakeSpeechRecognition;
+    }
   } finally {
     delete globalThis.SpeechRecognition;
     delete globalThis.navigator;

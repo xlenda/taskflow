@@ -493,6 +493,10 @@ async function assertSessionBedBehavior(contextSource) {
     assert.strictEqual(native.value().sessionBed.seconds, 540.25, 'a volta do laco nao pode fazer o relogio andar para tras');
     bed.emit({ playing: false, currentTime: 0.5, duration: 540 });
     assert.deepStrictEqual(native.value().sessionBed, { active: true, playing: false, seconds: 540.5 });
+    // iPhone: a bed loading or stalled says playing false + isBuffering true. Not a pause (the session screen takes a
+    // bed that stops by itself on the phone as her pause from the lock screen)
+    bed.emit({ playing: false, isBuffering: true, currentTime: 0.5, duration: 540 });
+    assert.strictEqual(native.value().sessionBed.playing, true, 'trilha carregando (isBuffering) conta como tocando');
 
     native.value().pauseSessionBed();
     native.value().resumeSessionBed();
@@ -561,6 +565,21 @@ async function assertSessionBedBehavior(contextSource) {
       native.calls.voice.some(([method, rate]) => method === 'setPlaybackRate' && rate === 1),
       'sem rate a voz segue a velocidade escolhida'
     );
+    native.value().stop();
+
+    // CX6: another narration starting while the bed still fades out (background mode on) frees the bed at once and
+    // plays in the usual mode, never in the background
+    native.value().startSessionBed({ trackId: 'aurora' });
+    const fading = native.calls.beds.at(-1);
+    fading.emit({ playing: true, currentTime: 20, duration: 540 });
+    native.value().stopSessionBed({ fadeMs: 6000 });
+    assert.deepStrictEqual(native.calls.modes.at(-1), SESSION_MODE, 'na saida suave sozinha a trilha segue no modo dela ate o fim');
+    assert.ok(!fading.log.some(([method]) => method === 'remove'));
+    const during = native.value().playBundled({ clipId: 'b_repita_1', narratorId: 'aurora', lang: 'pt' });
+    assert.ok(fading.log.some(([method]) => method === 'remove'), 'outra narracao na saida suave solta a trilha na hora');
+    assert.deepStrictEqual(native.calls.modes.at(-1), NARRATION_MODE, 'outra narracao na saida suave toca no modo comum, sem segundo plano');
+    await during;
+    await settle();
     native.value().stop();
   } finally {
     native.restore();

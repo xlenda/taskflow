@@ -3,6 +3,8 @@ import { NativeModules, Platform } from 'react-native';
 const MODULE_NAME = 'CelestePracticeSpeech';
 const DEFAULT_LOCALE = 'pt-BR';
 const DEFAULT_MAX_SECONDS = 20;
+// At the time limit the browser gets this long to hand over what it heard (the native modules' FINAL_RESULT_GRACE).
+const FINAL_RESULT_GRACE_MS = 3000;
 const LOCALE_PATTERN = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 const ERROR_CODES = new Set([
   'android_version_unsupported',
@@ -285,7 +287,15 @@ function recognizeOnWeb(locale, maxSeconds) {
       finish(null, code);
     };
     recognizer.onend = () => finish(null, 'no_match');
-    session.timeout = setTimeout(() => finish(null, 'recognition_timeout'), maxSeconds * 1000);
+    // The time limit ends the listening like stop(): what was heard still arrives (onresult), or nothing does.
+    session.timeout = setTimeout(() => {
+      try {
+        recognizer.stop();
+      } catch (_error) {
+        // The browser may already have closed the recognition session.
+      }
+      session.timeout = setTimeout(() => finish(null, 'recognition_timeout'), FINAL_RESULT_GRACE_MS);
+    }, maxSeconds * 1000);
 
     try {
       recognizer.start();

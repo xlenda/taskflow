@@ -1454,6 +1454,13 @@ async function main() {
         assert.ok(types.some((type) => allowedTypes.has(type)), `${file}: contentType aceito pelo servidor`);
       }
     }
+    // A sessão diária: os textos do dia podem ser da IA ou do próprio aparelho (sem consentimento, ou com o servidor
+    // fora). A denúncia aparece quando o texto que tocou foi escrito pela IA, e só então (texto do aparelho não é
+    // conteúdo de IA). O comportamento é provado montando a tela em scripts/verificar-sessao-diaria.js.
+    const sessionScreen = read('screens/SessionScreen.js');
+    const reportAt = sessionScreen.indexOf('<AiContentReportAction');
+    assert.match(sessionScreen, /const heard = [^;]*\.source === 'ai'[^;]*;/, 'sessão diária: a denúncia depende de o texto ser da IA');
+    assert.match(sessionScreen.slice(Math.max(0, reportAt - 80), reportAt), /\{written \? \(\s*$/, 'sessão diária: a denúncia aparece com o texto da IA que tocou');
   });
 
   // ---------------------------------------------------------------------------------------------------------------

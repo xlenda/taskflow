@@ -106,11 +106,17 @@ export function buildSessionTimeline({ state, lang, dailyTexts, number, dayISO, 
     .filter((item) => item.text)
     .map((item) => ({ ...item, gapMs: item.kind === 'affirmation_repeat' ? AFTER_REPEAT_GAP_MS : GAP_RANGE_MS[0] }));
 
-  // A mola: faltando 21 s ou mais entra um respiro (até 3); o resto é dividido por igual entre as músicas, até 8 s.
-  for (let k = 0; k < MAX_FILLERS && SESSION_TARGET_SECONDS - timelineSeconds(items) >= FILLER_THRESHOLD_SECONDS; k += 1) {
+  // A mola: faltando 21 s ou mais entra um respiro (até 3, nunca o mesmo clipe duas vezes na sessão); o resto é
+  // dividido por igual entre as músicas, até 8 s.
+  const fillerAt = (k) => {
     const [kind, offset] = FILLER_SLOTS[k];
     const found = items.findIndex((item) => item.kind === kind);
-    items.splice(found < 0 ? items.length - 1 : found + offset, 0, { ...library('respiro', k), gapMs: GAP_RANGE_MS[0] });
+    return found < 0 ? items.length - 1 : found + offset;
+  };
+  const fillers = Math.min(MAX_FILLERS, SESSION_LIBRARY.respiro.length);
+  let k = 0;
+  for (; k < fillers && SESSION_TARGET_SECONDS - timelineSeconds(items) >= FILLER_THRESHOLD_SECONDS; k += 1) {
+    items.splice(fillerAt(k), 0, { ...library('respiro', k), gapMs: GAP_RANGE_MS[0] });
   }
   let missingMs = (SESSION_TARGET_SECONDS - timelineSeconds(items)) * 1000;
   while (missingMs > 1) {
@@ -123,5 +129,7 @@ export function buildSessionTimeline({ state, lang, dailyTexts, number, dayISO, 
       missingMs -= add;
     }
   }
+  // Sem respiro novo na biblioteca (são 2): o tempo do respiro que faltou vira música, no lugar onde ele entraria.
+  if (missingMs > 1 && k < MAX_FILLERS) items[fillerAt(k) - 1].gapMs += missingMs;
   return items.map((item, index) => ({ id: `${item.kind}:${index}`, ...item, gapMs: Math.round(item.gapMs) }));
 }

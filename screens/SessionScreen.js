@@ -113,12 +113,14 @@ export default function SessionScreen() {
   const freeze = () => {
     const ds = rollover(state?.dailySession, day);
     const number = ds ? ds.number : 1;
+    const texts = ds ? ds.texts : null; // the texts heard are the ones saved with "heard" (and the ones reportable)
     return {
       number,
+      texts,
       items: buildSessionTimeline({
         state,
         lang,
-        dailyTexts: ds ? ds.texts : null,
+        dailyTexts: texts,
         number,
         dayISO: day,
         clipSeconds: SESSION_CLIP_SECONDS[narratorId]?.[lang === 'en' ? 'en' : 'pt'],
@@ -148,6 +150,7 @@ export default function SessionScreen() {
   const pausedRef = useRef(false);
   const bedWasPlaying = useRef(bed.playing);
   const resumeTried = useRef(false);
+  const holds = useRef(0);
 
   // ----- voice -----
   function silenceVoice() {
@@ -239,12 +242,15 @@ export default function SessionScreen() {
     );
   }
 
-  // The device voice cannot pause everywhere: holding stops it and the passage is said again from its start.
+  // The device voice cannot pause everywhere: holding stops it and the passage is said again from its start. A new id
+  // first: the browser answers Speech.stop() with the end (Safari, Firefox) or an 'interrupted' error (Chrome) of the
+  // stopped utterance, and that must not end or fail the held passage; the passage said again goes under the new id.
   function holdVoice() {
     const voice = voiceRef.current;
     if (!voice.id) return;
     if (voice.device) {
-      voiceRef.current = { ...voice, held: true };
+      holds.current += 1;
+      voiceRef.current = { ...voice, id: `${voice.id.split('~')[0]}~${holds.current}`, held: true };
       Speech.stop().catch(() => {});
     } else live.current.narration.pause();
   }
@@ -272,7 +278,7 @@ export default function SessionScreen() {
         silenceVoice();
         live.current.narration.stopSessionBed();
         if (command.type === 'done') {
-          live.current.markSessionHeard(day, runRef.current.number);
+          live.current.markSessionHeard(day, runRef.current.number, runRef.current.texts);
           setView('checkin');
         }
       }
@@ -355,21 +361,37 @@ export default function SessionScreen() {
   useEffect(() => {
     const was = bedWasPlaying.current;
     bedWasPlaying.current = bed.playing;
-    if (view !== 'playing' || was === bed.playing) return;
+    const engine = engineRef.current;
+    if (view !== 'playing' || was === bed.playing || !engine || engine.phase === 'done' || engine.phase === 'stopped') return;
     if (bed.playing) {
       resumeTried.current = false;
-      if (!pausedRef.current) dispatch({ type: 'bed_resumed' });
+      // Playing again after a pause (hers here, or from the lock screen, the headphones, Control Center): the voice
+      // and the session go on with it.
+      if (pausedRef.current) {
+        pausedRef.current = false;
+        setPaused(false);
+      }
+      dispatch({ type: 'bed_resumed' });
       return;
     }
-    if (pausedRef.current) return; // she paused: the engine already knows
-    // The bed stopped without the screen asking (Safari on the iPhone may do it when the voice starts): one try to
-    // bring it back. It is not a pause: while a voice plays the session goes on, and with the bed gone the end of
-    // each voice calls the next item (the music between them becomes 0) instead of waiting for a clock that stopped.
+    if (pausedRef.current) return; // she paused here: the engine already knows
+    if (Platform.OS !== 'web') {
+      // iPhone and Android: the bed stops by itself only when she pauses outside the screen (lock screen, headphone
+      // button, Control Center, headphones unplugged) or a call takes the sound. expo-audio pauses only the bed, so it
+      // is her pause: the voice pauses with it, and comes back when the bed does.
+      pausedRef.current = true;
+      setPaused(true);
+      dispatch({ type: 'bed_paused' });
+      return;
+    }
+    // Website: Safari on the iPhone may stop the bed when the voice starts. One try to bring it back. It is not a
+    // pause: with the bed gone the end (or failure) of each voice calls the next item, and in the music between two
+    // items the session moves on at once, instead of waiting for a clock that stopped.
     if (!resumeTried.current) {
       resumeTried.current = true;
       narration.resumeSessionBed();
     }
-    if (engineRef.current.phase === 'voice') dispatch({ type: 'bed_lost' });
+    dispatch({ type: 'bed_lost' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bed.playing, view]);
 
@@ -485,9 +507,11 @@ export default function SessionScreen() {
     const number = run ? run.number : opening.number;
     // Already answered (she is listening again): the card shows "come back tomorrow" at once.
     const answered = !!ds && (ds.number > number || (ds.number === number && !!ds.answeredOn));
-    // What the voice said that was written for her today (the AI, or the device's own texts): reportable here, after
-    // the session, never in the middle of it.
-    const heard = ds && ds.number === number ? ds.texts : null;
+    // Listened at night and answered the next morning: the next session is already open.
+    const nextReady = answered && sessionCardState(ds, todayISO()) === 'listen';
+    // What the voice said that the AI wrote for her today: reportable here, after the session, never in the middle of
+    // it (texts written by the device are not AI content).
+    const heard = ds && ds.number === number && ds.texts && ds.texts.source === 'ai' ? ds.texts : null;
     const written = heard ? [heard.recognition, ...(heard.affirmations || []), heard.closing].filter(Boolean).join('\n') : '';
     return (
       <SafeAreaView testID="session-screen" style={[styles.root, { backgroundColor: theme.bg }]}>
@@ -495,9 +519,13 @@ export default function SessionScreen() {
         <ScrollView contentContainerStyle={styles.checkinScroll} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
           <SessionCheckin
             sent={answered}
+            nextReady={nextReady}
             streak={derived.streak}
             style={styles.checkin}
-            onSubmit={({ text, via }) => answerSessionCheckin({ day: todayISO(), text, via })}
+            // false when the answer was not counted: the card says so and Send stays
+            onSubmit={({ text, via }) =>
+              Promise.resolve(answerSessionCheckin({ day: todayISO(), text, via })).then((result) => !(result && result.counted === false))
+            }
           />
           {written ? (
             <AiContentReportAction

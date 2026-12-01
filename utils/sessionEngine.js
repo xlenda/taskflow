@@ -7,9 +7,10 @@
 //           (voice_ended/voice_failed podem trazer `index`: o fim atrasado de um item antigo é ignorado)
 // comandos: play { index } | show_text { index, seconds } | pause_voice | resume_voice
 //           | fade_out (só no `stop`: saiu antes do fim, não marca nada) | done (fim natural: marcar ouvida e check-in)
-// bed_lost: a trilha parou sem a tela pedir e não voltou (o Safari do iPhone pode fazer isso quando a voz começa). Não
-// é pausa: a voz segue e o fim dela já chama o item seguinte (a música entre os itens vira 0). O primeiro `bed_time`
-// depois disso mostra que a trilha voltou e as pausas voltam.
+// bed_lost: a trilha parou sem a tela pedir e não voltou (no site: o Safari do iPhone pode fazer isso quando a voz
+// começa). Não é pausa: a voz segue e o fim ou a falha dela já chama o item seguinte (a música entre os itens vira 0);
+// na música entre dois itens, segue na hora. O primeiro `bed_time` depois disso mostra que a trilha voltou e as pausas
+// voltam.
 // phase: idle | voice (esperando o fim da voz) | rest (texto na tela e/ou música até `until`) | done | stopped
 
 export function createEngine(items) {
@@ -36,13 +37,15 @@ export function sessionEngineStep(engine, event) {
       if (!current) return same;
       return engine.lost ? advance(engine) : { engine: { ...engine, phase: 'rest', until: engine.bed + item.gapMs / 1000 }, commands: [] };
     case 'voice_failed':
-      // Uma falha nunca para a sessão: o texto fica na tela pelo tempo estimado e a música segue.
-      return current
-        ? {
+      // Uma falha nunca para a sessão: o texto fica na tela pelo tempo estimado e a música segue. Sem a trilha não
+      // há relógio para esse tempo: segue como um fim de voz.
+      if (!current) return same;
+      return engine.lost
+        ? advance(engine)
+        : {
             engine: { ...engine, phase: 'rest', until: engine.bed + item.seconds + item.gapMs / 1000 },
             commands: [{ type: 'show_text', index: engine.index, seconds: item.seconds }],
-          }
-        : same;
+          };
     case 'bed_time': {
       if (!Number.isFinite(seconds)) return same;
       const next = { ...engine, bed: seconds, lost: false };
@@ -56,8 +59,12 @@ export function sessionEngineStep(engine, event) {
       return engine.paused
         ? { engine: { ...engine, paused: false }, commands: engine.phase === 'voice' ? [{ type: 'resume_voice' }] : [] }
         : same;
-    case 'bed_lost':
-      return engine.lost ? same : { engine: { ...engine, lost: true }, commands: [] };
+    case 'bed_lost': {
+      if (engine.lost) return same;
+      // na música entre dois itens não há voz cujo fim chame o seguinte: segue já
+      const next = { ...engine, lost: true };
+      return next.phase === 'rest' && !next.paused ? advance(next) : { engine: next, commands: [] };
+    }
     case 'stop':
       return { engine: { ...engine, phase: 'stopped' }, commands: [{ type: 'fade_out' }] };
     default:

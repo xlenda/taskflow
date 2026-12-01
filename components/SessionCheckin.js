@@ -12,8 +12,10 @@ import { cancel, getCapability, recognize, requestPermission, stop } from '../se
 //
 //   <SessionCheckin
 //     onSubmit={({ text, via }) => answerSessionCheckin({ day, text, via })}
+//                            // may return (or resolve to) false: not counted, the card says so and Send stays
 //     sent={answeredToday}   // optional: true shows the "come back tomorrow" state; omitted, the card shows it
 //                            // by itself right after the tap on Send
+//     nextReady={bool}       // optional: after sending, the next session is already open (instead of "tomorrow")
 //     streak={state.streak}  // optional: the number shown after sending
 //     style={...}            // optional: outer container
 //   />
@@ -67,6 +69,8 @@ const COPY = {
   dayInARow: { pt: 'dia seguido', en: 'day in a row' },
   daysInARow: { pt: 'dias seguidos', en: 'days in a row' },
   comeBack: { pt: 'Volta amanhã', en: 'Come back tomorrow' },
+  nextReady: { pt: 'Sua próxima sessão já está pronta', en: 'Your next session is ready' },
+  refused: { pt: 'Não deu para guardar. Tente de novo.', en: 'That didn’t save. Please try again.' },
 };
 
 // Why the dictation did not happen: 'denied' and 'unavailable' take the microphone away (the field stays);
@@ -102,7 +106,7 @@ export function checkinAnswer(value) {
   return (text.match(/\p{L}/gu) || []).length >= 2 ? text : '';
 }
 
-export default function SessionCheckin({ onSubmit, sent, streak, style }) {
+export default function SessionCheckin({ onSubmit, sent, nextReady, streak, style }) {
   const theme = useTheme();
   const { t, lang } = useT();
   const locale = lang === 'en' ? 'en-US' : 'pt-BR';
@@ -112,6 +116,7 @@ export default function SessionCheckin({ onSubmit, sent, streak, style }) {
   const [infoOpen, setInfoOpen] = useState(false);
   const [focused, setFocused] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [refused, setRefused] = useState(false);
   const dictated = useRef(false);
   const mounted = useRef(true);
 
@@ -175,7 +180,15 @@ export default function SessionCheckin({ onSubmit, sent, streak, style }) {
   const send = useCallback(() => {
     if (!canSend) return;
     setSubmitted(true);
-    onSubmit?.({ text: answer, via: dictated.current ? 'voice' : 'text' });
+    setRefused(false);
+    Promise.resolve(onSubmit?.({ text: answer, via: dictated.current ? 'voice' : 'text' }))
+      .then((accepted) => accepted !== false)
+      .catch(() => false)
+      .then((accepted) => {
+        if (accepted || !mounted.current) return;
+        setSubmitted(false);
+        setRefused(true);
+      });
   }, [answer, canSend, onSubmit]);
 
   const serif = theme.typeFamilies?.serif;
@@ -200,7 +213,9 @@ export default function SessionCheckin({ onSubmit, sent, streak, style }) {
           ) : (
             <Ionicons name="checkmark-circle" size={56} color={theme.success} />
           )}
-          <Text style={[styles.comeBack, { color: theme.text, fontFamily: serif }]}>{t(COPY.comeBack)}</Text>
+          <Text style={[styles.comeBack, { color: theme.text, fontFamily: serif }]}>
+            {t(nextReady ? COPY.nextReady : COPY.comeBack)}
+          </Text>
         </View>
       </View>
     );
@@ -279,6 +294,12 @@ export default function SessionCheckin({ onSubmit, sent, streak, style }) {
         ]}
       />
 
+      {refused ? (
+        <Text testID="checkin-refused" accessibilityLiveRegion="polite" style={[styles.refused, { color: theme.danger }]}>
+          {t(COPY.refused)}
+        </Text>
+      ) : null}
+
       <PrimaryButton
         testID="checkin-send"
         label={COPY.send}
@@ -356,6 +377,7 @@ const styles = StyleSheet.create({
     // The focus is shown by the border in the accent color, not by the browser's black outline.
     ...(Platform.OS === 'web' ? { outlineStyle: 'none' } : null),
   },
+  refused: { marginTop: 12, fontSize: 14, lineHeight: 20, fontWeight: '600', textAlign: 'center' },
   send: { marginTop: 16 },
   done: { alignItems: 'center', paddingVertical: 12 },
   streakRow: { flexDirection: 'row', alignItems: 'center' },

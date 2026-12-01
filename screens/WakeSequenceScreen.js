@@ -31,7 +31,7 @@ import {
 } from '../utils/captionProgress';
 import { accentAt, alpha } from '../utils/colors';
 import { sessionTrackFor } from '../constants/sessionMusic';
-import { rollover } from '../utils/dailySession';
+import { rollover, sessionCardState } from '../utils/dailySession';
 import { todayISO } from '../utils/date';
 import { hasGuidedSession } from '../utils/guidedSession';
 import { pickReadyScene } from '../utils/readyScene';
@@ -498,9 +498,14 @@ export default function WakeSequenceScreen({ route }) {
             variant="ghost"
             onPress={() => {
               silence();
-              if (narration.activePlaybackId) narration.stop();
-              narration.prime();
-              narration.startSessionBed({ trackId: sessionTrackFor(rollover(state?.dailySession, todayISO())?.number || 1) });
+              const today = todayISO();
+              const session = rollover(state?.dailySession, today);
+              // Heard and not answered: the session opens on the check-in and nothing plays (as on the Home card).
+              if (sessionCardState(session, today) !== 'answer') {
+                if (narration.activePlaybackId) narration.stop();
+                narration.prime();
+                narration.startSessionBed({ trackId: sessionTrackFor(session?.number || 1) });
+              }
               navigation.replace('Session');
             }}
             style={styles.cardAction}

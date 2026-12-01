@@ -778,8 +778,36 @@ export function NarrationProvider({ children }) {
     return blessWebAudio();
   }, [blessWebAudio, cancelRequest, releaseSource, releaseUnlockSource]);
 
+  // Frees the bed. `restoreMode` gives the usual audio mode back (no background); a new bed taking over keeps its own.
+  const releaseSessionBed = useCallback((restoreMode = true) => {
+    const bed = bedRef.current;
+    bedRef.current = null;
+    if (!bed) return;
+    try {
+      if (bed.web) {
+        const audio = bed.media;
+        audio.ontimeupdate = null;
+        audio.onplaying = null;
+        audio.onpause = null;
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+        if (typeof navigator !== 'undefined' && navigator.mediaSession) navigator.mediaSession.metadata = null;
+      } else {
+        bed.subscription.remove();
+        bed.media.pause();
+        bed.media.clearLockScreenControls();
+        bed.media.remove();
+      }
+    } catch (_error) {}
+    if (restoreMode && Platform.OS !== 'web') setNativeAudioMode(NARRATION_AUDIO_MODE);
+  }, []);
+
   const start = useCallback(
     async (request) => {
+      // A session bed still fading out holds the background mode: any other playback frees it at once (the usual mode
+      // comes back before the line below reads it), so no narration ever plays in the background.
+      if (bedRef.current && bedRef.current.fade) releaseSessionBed();
       if (Platform.OS !== 'web') {
         const audioModeReady = await configureNarrationAudioMode();
         if (!audioModeReady) {
@@ -906,6 +934,7 @@ export function NarrationProvider({ children }) {
       failOrSpeak,
       isCurrentSequence,
       playChunk,
+      releaseSessionBed,
       releaseSource,
       releaseUnlockSource,
       silenceDevice,
@@ -961,35 +990,11 @@ export function NarrationProvider({ children }) {
     return ready;
   }, []);
 
-  // Frees the bed. `restoreMode` gives the usual audio mode back (no background); a new bed taking over keeps its own.
-  const releaseSessionBed = useCallback((restoreMode = true) => {
-    const bed = bedRef.current;
-    bedRef.current = null;
-    if (!bed) return;
-    try {
-      if (bed.web) {
-        const audio = bed.media;
-        audio.ontimeupdate = null;
-        audio.onplaying = null;
-        audio.onpause = null;
-        audio.pause();
-        audio.removeAttribute('src');
-        audio.load();
-        if (typeof navigator !== 'undefined' && navigator.mediaSession) navigator.mediaSession.metadata = null;
-      } else {
-        bed.subscription.remove();
-        bed.media.pause();
-        bed.media.clearLockScreenControls();
-        bed.media.remove();
-      }
-    } catch (_error) {}
-    if (restoreMode && Platform.OS !== 'web') setNativeAudioMode(NARRATION_AUDIO_MODE);
-  }, []);
-
   // Each status of the bed (every 250 ms) is the session's clock, never going back when the file loops. During the
-  // fade the volume follows that same clock and the bed is freed at its end (no timer anywhere).
+  // fade the volume follows that same clock and the bed is freed at its end (no timer anywhere). A bed still loading
+  // or stalled (iPhone: playing false, isBuffering true) counts as playing: only a real pause stops the session.
   const onBedStatus = useCallback(
-    (bed, { playing, currentTime, duration }) => {
+    (bed, { playing, isBuffering, currentTime, duration }) => {
       if (bedRef.current !== bed) return;
       const raw = Number(currentTime) || 0;
       if (raw + 1 < bed.raw) bed.offset += Number(duration) > 0 ? Number(duration) : SESSION_TRACK_SECONDS;
@@ -1001,7 +1006,7 @@ export function NarrationProvider({ children }) {
         else bed.media.volume = BED_VOLUME * (1 - faded);
         return;
       }
-      bed.playing = Boolean(playing);
+      bed.playing = Boolean(playing || isBuffering);
       if (mountedRef.current) setSessionBed({ active: true, playing: bed.playing, seconds });
     },
     [releaseSessionBed]
