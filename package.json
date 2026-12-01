@@ -74,7 +74,8 @@
     "qa:new-screens": "node scripts/qa-novos-recursos.js",
     "verify:performance": "node scripts/medir-performance.js",
     "verify:session": "node scripts/verificar-sessao-diaria.js",
-    "verify:session-e2e": "node scripts/e2e-sessao.js"
+    "verify:session-e2e": "node scripts/e2e-sessao.js",
+    "verify:session-autoplay": "node scripts/e2e-sessao-sozinha.js"
   },
   "dependencies": {
     "@expo/app-integrity": "~57.0.2",
