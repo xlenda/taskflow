@@ -170,9 +170,23 @@ async function openWithState(
   await doubleClick.evaluate(() => {
     const storageProto = Object.getPrototypeOf(window.localStorage);
     window.__celesteWriteCount = 0;
+    window.__celesteEnterWrites = 0;
     window.__celesteCountedSetItem = storageProto.setItem;
     storageProto.setItem = function countedSetItem(...args) {
       window.__celesteWriteCount += 1;
+      // the double click must flip the access ONCE; later writes of the app (1.0.3 creates the first daily session
+      // and records its text attempt) are other effects, not a second entry
+      if (args[0] === '@stella_state_v2') {
+        let before = null;
+        let after = null;
+        try {
+          before = JSON.parse(window.localStorage.getItem(args[0]) || 'null');
+          after = JSON.parse(args[1] || 'null');
+        } catch (_error) {}
+        if ((!before || before.onboardingDone !== true) && after && after.onboardingDone === true) {
+          window.__celesteEnterWrites += 1;
+        }
+      }
       return window.__celesteCountedSetItem.apply(this, args);
     };
     const button = document.querySelector('[aria-label="Entrar no Celeste"]');
@@ -183,8 +197,13 @@ async function openWithState(
     timeout: 30000,
   });
   await new Promise((resolve) => setTimeout(resolve, 500));
-  const writeCount = await doubleClick.evaluate(() => window.__celesteWriteCount);
-  if (writeCount > 2) throw new Error(`Clique duplo iniciou ${writeCount} gravacoes`);
+  const { writeCount, enterWrites } = await doubleClick.evaluate(() => ({
+    writeCount: window.__celesteWriteCount,
+    enterWrites: window.__celesteEnterWrites,
+  }));
+  if (enterWrites !== 1) throw new Error(`Clique duplo gravou a entrada ${enterWrites} vezes`);
+  // ceiling against a write loop: entry + first daily session + its text attempt + the usual settle writes
+  if (writeCount > 6) throw new Error(`Clique duplo iniciou ${writeCount} gravacoes`);
   await doubleClick.close();
 
   const legacyTrue = await openWithState(browser, seedState('true'), '/', { width: 320, height: 480 }, errors);
