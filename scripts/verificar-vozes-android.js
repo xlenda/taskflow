@@ -1808,6 +1808,15 @@ async function main() {
     const nextLaunch = await androidTextsWith({ projectNumber: '123456789012', server: remoteOk, storage: launches });
     assert.deepStrictEqual(nextLaunch.requests, [], 'na abertura seguinte, dentro do dia, nada é pedido sozinho');
     launches.set(PAUSE_KEY, String(Date.now() - 1));
+    // "o dia seguinte" de verdade: além da pausa vencida, o dia da última tentativa da suíte (uma por dia, 1.0.3)
+    // fica para trás, como ficaria com o relógio do aparelho virando o dia
+    const savedState = JSON.parse(launches.get('@stella_state_v2'));
+    for (const item of savedState.manifestations || []) {
+      if (item.journeySuiteByLang && item.journeySuiteByLang.suiteUpgradeTriedOn) {
+        item.journeySuiteByLang.suiteUpgradeTriedOn = '2000-01-01';
+      }
+    }
+    launches.set('@stella_state_v2', JSON.stringify(savedState));
     const dayAfter = await androidTextsWith({ projectNumber: '123456789012', server: remoteOk, storage: launches });
     assert.strictEqual(dayAfter.requests.length, 1, 'passado o dia, pede de novo');
     assert.strictEqual(dayAfter.anchor.journeySuiteByLang.pt.source, 'remote', 'e a suíte da IA chega');

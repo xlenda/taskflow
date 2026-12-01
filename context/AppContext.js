@@ -1252,8 +1252,9 @@ export function AppProvider({ children }) {
     const candidateTitle = shortText(sourceVariant && sourceVariant.title, 160) || target.title;
 
     void (async () => {
-      if (includeJourneySuite && !(await markSuiteTried(commitForEpoch(generationEpoch), target.id, today))) return;
+      // paused first: a paused opening must not spend the suite's day (it is retried once the pause ends)
       if (await automaticTextsPaused()) return;
+      if (includeJourneySuite && !(await markSuiteTried(commitForEpoch(generationEpoch), target.id, today))) return;
       const remote = await generatePersonalizedScene({
         desire: candidateTitle,
         category: target.category || 'Wealth',
@@ -1308,6 +1309,7 @@ export function AppProvider({ children }) {
         state,
         today,
         update,
+        paused: automaticTextsPaused,
         generate: async (request) => {
           if (await automaticTextsPaused()) return null;
           return generatePersonalizedScene({
@@ -1331,6 +1333,7 @@ export function AppProvider({ children }) {
       state,
       today,
       update,
+      paused: automaticTextsPaused,
       generate: async () => {
         if (await automaticTextsPaused()) return null;
         return generatePersonalizedScene({

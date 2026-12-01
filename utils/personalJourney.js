@@ -298,9 +298,12 @@ async function markSuiteTried(update, manifestationId, today) {
 
 // The first paid suite (the anchor still has the local one): at most one request a day too, so a server that keeps
 // failing is asked once a day instead of at every opening. `generate()` asks the server. -> its answer, or null.
-async function requestFirstSuiteOnce({ state, today, update, generate }) {
+// `paused()` (optional): automatic texts paused after a verification refusal -> nothing is sent AND the day is not
+// spent, so the request still happens once the pause ends that same day.
+async function requestFirstSuiteOnce({ state, today, update, generate, paused }) {
   const anchor = anchorManifestationForState(state);
   if (!anchor || sourceObject(anchor.journeySuiteByLang).suiteUpgradeTriedOn === today) return null;
+  if (paused && (await paused())) return null;
   if (!(await markSuiteTried(update, anchor.id, today))) return null;
   return generate();
 }
@@ -308,9 +311,10 @@ async function requestFirstSuiteOnce({ state, today, update, generate }) {
 // One request, then nothing more that day: the day is saved BEFORE the request, so a failure, a closed app or five
 // openings wait for another day. Only a format-2 answer is merged (a provider without it answers v1: kept as is).
 // `update(change)` as in markSuiteTried; `generate(request)` asks the server.
-async function upgradeSuiteOnce({ state, today, update, generate }) {
+async function upgradeSuiteOnce({ state, today, update, generate, paused }) {
   const request = suiteUpgradeRequest(state, today);
   if (!request) return false;
+  if (paused && (await paused())) return false;
   if (!(await markSuiteTried(update, request.manifestationId, today))) return false;
   const remote = await generate(request);
   const upgraded = remote && remote.journeySuite;

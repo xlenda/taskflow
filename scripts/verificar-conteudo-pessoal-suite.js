@@ -1666,6 +1666,54 @@ const fetchImpl = async (_url, options) => {
   );
   assert.strictEqual(firstCalls, 2, 'disco recusou o dia: nenhum pedido da primeira suite');
 
+  // Paused automatic texts (after a verification refusal): nothing is sent AND the day is NOT spent, so the request
+  // happens once the pause ends that same day (first suite and the format-2 upgrade alike).
+  let pausedSaved = loadSaved(localSuite);
+  let pausedSends = 0;
+  assert.strictEqual(
+    await personalJourney.requestFirstSuiteOnce({
+      state: pausedSaved,
+      today,
+      update: (change) => {
+        pausedSaved = change(pausedSaved);
+      },
+      paused: async () => true,
+      generate: async () => {
+        pausedSends += 1;
+        return null;
+      },
+    }),
+    null
+  );
+  assert.strictEqual(pausedSends, 0, 'pausa: nada sai');
+  assert.notStrictEqual(
+    pausedSaved.manifestations[0].journeySuiteByLang.suiteUpgradeTriedOn,
+    today,
+    'pausa: o dia da primeira suite nao e gasto'
+  );
+  let upgradePausedSaved = loadSaved(oldPaid);
+  assert.strictEqual(
+    await personalJourney.upgradeSuiteOnce({
+      state: upgradePausedSaved,
+      today,
+      update: (change) => {
+        upgradePausedSaved = change(upgradePausedSaved);
+      },
+      paused: async () => true,
+      generate: async () => {
+        pausedSends += 1;
+        return null;
+      },
+    }),
+    false
+  );
+  assert.strictEqual(pausedSends, 0, 'pausa: a atualizacao tambem nao sai');
+  assert.notStrictEqual(
+    upgradePausedSaved.manifestations[0].journeySuiteByLang.suiteUpgradeTriedOn,
+    today,
+    'pausa: o dia da atualizacao nao e gasto'
+  );
+
   // The provider wires it: every suite request (the upgrade, the first suite and the anchor's local-scene upgrade that
   // carries the suite) saves the day through commitForEpoch before the request; the lock is per process AND day and the
   // effect runs again on the return to the foreground (CX9).
@@ -1685,7 +1733,10 @@ const fetchImpl = async (_url, options) => {
   assert.ok(
     sceneEffectStart > 0 &&
       sceneEffect.includes('if (includeJourneySuite && target.journeySuiteByLang?.suiteUpgradeTriedOn === today) return;') &&
-      sceneEffect.includes('if (includeJourneySuite && !(await markSuiteTried(commitForEpoch(generationEpoch), target.id, today))) return;'),
+      sceneEffect.includes('if (includeJourneySuite && !(await markSuiteTried(commitForEpoch(generationEpoch), target.id, today))) return;') &&
+      sceneEffect.indexOf('if (await automaticTextsPaused()) return;') > -1 &&
+      sceneEffect.indexOf('if (await automaticTextsPaused()) return;') <
+        sceneEffect.indexOf('if (includeJourneySuite && !(await markSuiteTried('),
     'AppContext: a cena local da ancora (que leva a suite) tambem pede uma vez por dia, com o dia gravado antes'
   );
   console.log('atualizacao unica: ok (5 aberturas no mesmo dia = 1 pedido, v1 sem laco, briefs, imagens e edicao intactos)');
