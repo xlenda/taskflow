@@ -535,6 +535,26 @@ assert.ok(personalNarrationSurfaces >= 6, 'Privacy gate did not find every perso
   );
 }
 
+// 1.0.3: o consentimento de nuvem tambem libera a sessao diaria escrita com IA a partir do check-in e a voz dos
+// trechos pessoais logo depois da resposta. Cada texto que pede ou descreve esse consentimento diz isso (pt e en) e
+// nenhum continua prometendo voz "so quando voce pedir".
+{
+  const fsConsent = require('fs');
+  const pathConsent = require('path');
+  const rootConsent = pathConsent.join(__dirname, '..');
+  const PT_DAILY = 'a sua sessão diária também é escrita com IA a partir do que você responde depois de cada sessão (o check-in), e os trechos pessoais dela vão à ElevenLabs logo depois da resposta';
+  const EN_DAILY = 'your daily session is also written with AI from what you answer after each session (the check-in), and its personal passages go to ElevenLabs right after you answer';
+  for (const [file, times] of [['utils/useCloudMediaConsent.js', 2], ['screens/ProfileScreen.js', 3], ['screens/HomeScreen.js', 1]]) {
+    const source = fsConsent.readFileSync(pathConsent.join(rootConsent, file), 'utf8');
+    for (const [lang, sentence] of [['pt', PT_DAILY], ['en', EN_DAILY]]) {
+      const found = source.split(sentence).length - 1;
+      if (found !== times) throw new Error(`${file} (${lang}): o consentimento de nuvem cita a sessao diaria e o check-in ${found}x, esperado ${times}x`);
+    }
+    const stale = /s[oó] quando voc[eê] ped(?:ir|e) para ouvir|only when you ask to listen|Somente quando voc[eê] pedir, ser[aã]o enviados|Only when you ask, the necessary text/.exec(source);
+    if (stale) throw new Error(`${file}: o consentimento ainda promete nuvem so a pedido: "${stale[0]}"`);
+  }
+}
+
 process.stdout.write(
   `Voice privacy: ${personalNarrationSurfaces} consent-aware neural surfaces; secrets stay server-side\n`
 );
