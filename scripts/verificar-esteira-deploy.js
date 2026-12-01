@@ -919,6 +919,7 @@ test('daily session gates run in full in the web deploy and in the iPhone releas
   const scripts = JSON.parse(read('package.json')).scripts;
   const sessionGates = {
     'verify:daily-session': 'verificar-sessao-diaria.js',
+    'verify:daily-session-state': 'verificar-sessao-diaria-estado.js',
     'verify:session-library': 'verificar-biblioteca-sessao.js',
     'verify:session-audio': 'verificar-audio-sessao.js',
   };

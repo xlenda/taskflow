@@ -175,6 +175,7 @@ try {
   # Sessao diaria 1.0.3: regra do dia, motor e tela; textos da biblioteca; audio embutido completo
   # (os 888 clipes presentes, MP3 validos e iguais ao manifesto e ao mapa).
   Invoke-NpmGate -Npm $npm -Name 'verify:daily-session'
+  Invoke-NpmGate -Npm $npm -Name 'verify:daily-session-state'
   Invoke-NpmGate -Npm $npm -Name 'verify:session-library'
   Invoke-NpmGate -Npm $npm -Name 'verify:session-audio'
 
