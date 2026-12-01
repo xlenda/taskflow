@@ -68,6 +68,11 @@ const BANKS = {
       'Começar é um passo inteiro: você parou, olhou para dentro e deu nome ao que quer.',
       'Dar nome ao que você deseja, como você fez, é coisa de quem leva a própria vida a sério.',
     ],
+    // first session: nothing from a day before yet, so no "came back", no "answered"
+    firstValues: [
+      'Isso mostra cuidado consigo: você separou um tempo só seu para olhar para o que quer.',
+      'Isso pede um esforço de verdade, daquele que quase ninguém vê e que mesmo assim conta.',
+    ],
     shortLeads: [
       'Ontem você respondeu com as palavras que tinha, e isso conta.',
       'Ontem você voltou e respondeu do seu jeito, sem precisar caprichar.',
@@ -151,6 +156,10 @@ const BANKS = {
       'You came this far with a wish you were willing to name, and that already takes courage.',
       'Starting is a whole step: you stopped, looked inward, and gave a name to what you want.',
       'Naming what you want, the way you just did, means you take your own life seriously.',
+    ],
+    firstValues: [
+      'That shows care for yourself: you set aside time of your own to look at what you want.',
+      'That takes real effort, the kind almost nobody sees and that counts all the same.',
     ],
     shortLeads: [
       'Yesterday you answered with the words you had, and that counts.',
@@ -249,10 +258,11 @@ function localDailyTexts({ desire, lang, checkinText, journeyAction, usedAffirma
   const lead = word
     ? fill(pick(bank.leads, n), { w: word })
     : pick(checkin ? bank.shortLeads : bank.firstLeads, n);
-  const value = pick(bank.values, n + Math.floor(n / bank.values.length));
+  const values = checkin ? bank.values : bank.firstValues;
+  const value = pick(values, n + Math.floor(n / values.length));
   let recognition = join(lead, value, ownDesire ? fill(pick(bank.desireLines, n + 1), { d: ownDesire }) : '');
   if (!ownDesire || recognition.length > recognitionMax) recognition = join(lead, value, pick(bank.plainDesireLines, n));
-  if (recognition.length < recognitionMin) recognition = join(recognition, pick(bank.values, n + 2));
+  if (recognition.length < recognitionMin) recognition = join(recognition, pick(values, n + 1));
 
   const used = new Set((Array.isArray(usedAffirmations) ? usedAffirmations : []).map(comparable));
   const [affirmationMin, affirmationMax] = DAILY_TEXT_LIMITS.affirmation;

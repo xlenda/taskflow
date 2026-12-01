@@ -879,6 +879,14 @@ for (const lang of ['pt', 'en']) {
     for (let number = 1; number <= 6; number += 1) {
       const texts = localDailyTexts({ desire, lang, checkinText: checkin, journeyAction: action, usedAffirmations: [], number, ...extra });
       assert.ok(validDailyTexts(texts), `${lang} ${label} ${number}: ${JSON.stringify(texts)}`);
+      // the first session has no day before: nothing about coming back, answering or yesterday
+      if (label === 'primeira sessao') {
+        assert.doesNotMatch(
+          texts.recognition,
+          lang === 'pt' ? /volt(ou|ar)|respond|ontem|dia cheio|pr[oó]prio dia|dia ap[oó]s dia/i : /c[ao]m(e|ing) back|answer|yesterday|full day|your own day|showing up/i,
+          `${lang} primeira sessao ${number}: fala de um dia anterior que nao existe: ${texts.recognition}`
+        );
+      }
     }
   }
   // a risk signal: no quote of her words, no cheer, care flagged for the fixed welcome text (Task 10)
