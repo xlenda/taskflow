@@ -190,6 +190,17 @@ for (const [label, text, required] of [
   for (const sentence of required) assert(text.includes(sentence), `${label}: compra pela Apple e RevenueCat não declarados: ${sentence}`);
 }
 
+// 1.0.3: no iPhone anterior ao iOS 26 o despertar e um lembrete por notificacao (services/affirmationAlarm.js,
+// wakeModeForPlatform); a politica diz isso no app e nas duas paginas
+for (const [label, text, pattern] of [
+  ['privacidade PT', privacyPt.replace(/\s+/g, ' '), /iPhone com versão anterior ao iOS 26 também não oferece: nele, o despertar é um lembrete por notificação comum/],
+  ['privacy EN', privacyEn.replace(/\s+/g, ' '), /iPhone on a version before iOS 26 does not offer it either: there, the wake-up is an ordinary notification reminder/],
+  ['constants/legal.js (pt)', legalSource, /iPhone com versão anterior ao iOS 26 também não oferece: nele, o despertar é um lembrete por notificação comum/],
+  ['constants/legal.js (en)', legalSource, /iPhone on a version before iOS 26 does not offer it either: there, the wake-up is an ordinary notification reminder/],
+]) {
+  assert(pattern.test(text), `${label}: falta dizer que o iPhone anterior ao iOS 26 recebe um lembrete por notificação, não o despertador`);
+}
+
 for (const [label, html] of [
   ['privacidade PT', privacyPt],
   ['privacy EN', privacyEn],
