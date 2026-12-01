@@ -912,6 +912,63 @@ test('o E2E de producao bloqueia e anota no navegador as rotas pagas do smoke', 
   assert.ok(read.continued && other.continued && attempts.length === 5, 'GET e rotas nao pagas seguem, sem anotacao');
 });
 
+// 1.0.3 (Tarefa 18): the daily session ships behind its three gates in both pipelines (web deploy and iPhone
+// release), always in full. --sem-biblioteca (672 clips, no library) is for development only.
+test('daily session gates run in full in the web deploy and in the iPhone release (1.0.3)', () => {
+  const read = (file) => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
+  const scripts = JSON.parse(read('package.json')).scripts;
+  const sessionGates = {
+    'verify:daily-session': 'verificar-sessao-diaria.js',
+    'verify:session-library': 'verificar-biblioteca-sessao.js',
+    'verify:session-audio': 'verificar-audio-sessao.js',
+  };
+  for (const [name, script] of Object.entries(sessionGates)) {
+    assert.strictEqual(scripts[name], `node scripts/${script}`, `package.json: ${name} = node scripts/${script}, sem flag`);
+  }
+  assert.strictEqual(scripts['verify:session'], undefined, 'verify:session saiu (duplicava verify:daily-session)');
+
+  const gatesStart = deploySource.indexOf('const STATIC_GATES = [');
+  const staticGates = deploySource.slice(gatesStart, deploySource.indexOf('\n];', gatesStart));
+  for (const script of Object.values(sessionGates)) {
+    assert.ok(staticGates.includes(`['scripts/${script}', '`), `deploy web: STATIC_GATES sem ${script}`);
+  }
+
+  const publish = read('scripts/publicar-app-store.ps1');
+  for (const name of Object.keys(sessionGates)) {
+    const gate = `Invoke-NpmGate -Npm $npm -Name '${name}'`;
+    const at = publish.indexOf(gate);
+    assert.ok(at > 0 && publish.split(gate).length === 2, `publicar-app-store.ps1 precisa rodar ${name} uma vez`);
+    for (const later of ['if ($CheckOnly) {', 'Invoke-EasVisible', "'build:list'"]) {
+      assert.ok(publish.indexOf(later) > at, `publicar-app-store.ps1: ${name} antes de ${later}`);
+    }
+  }
+
+  const releaseFiles = [
+    'scripts/deploy-celeste.js',
+    'scripts/deploy-web-from-vercel.ps1',
+    'scripts/publicar-app-store.ps1',
+    'scripts/publicar-google-play.ps1',
+    'scripts/celeste-release-lib.ps1',
+  ];
+  const npmGates = new Set();
+  for (const file of releaseFiles) {
+    const source = read(file);
+    assert.ok(!source.includes('--sem-biblioteca'), `${file}: --sem-biblioteca e so para desenvolvimento`);
+    assert.ok(!source.includes('verificar-sessao-7min'), `${file}: o portao da sessao antiga saiu`);
+    for (const [, name] of source.matchAll(/Invoke-NpmGate -Npm \$npm -Name '([^']+)'/g)) npmGates.add(name);
+  }
+  for (const name of npmGates) {
+    assert.ok(scripts[name], `package.json sem o script ${name} que a release roda`);
+    assert.ok(!scripts[name].includes('--sem-biblioteca'), `${name} roda --sem-biblioteca na release`);
+    assert.ok(!scripts[name].includes('verificar-sessao-7min'), `${name} roda o portao da sessao antiga`);
+  }
+
+  assert.strictEqual(JSON.parse(read('app.json')).expo.version, '1.0.3', 'app.json: versao 1.0.3');
+  const eas = JSON.parse(read('eas.json'));
+  assert.strictEqual(eas.cli.appVersionSource, 'remote', 'buildNumber/versionCode vem do EAS, nao do app.json');
+  assert.strictEqual(eas.build.production.autoIncrement, true, 'o EAS sobe o numero do build sozinho');
+});
+
 test.after(() => {
   process.stdout.write(`Esteira Celeste segura: env, sessao anonima, candidato e rollback validados em ${root}.\n`);
 });

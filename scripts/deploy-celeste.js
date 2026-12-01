@@ -94,6 +94,10 @@ const STATIC_GATES = [
   ['scripts/verificar-cobranca-provedor.js', 'Cobranca do Gemini (credito esgotado = 503 provider_billing; o smoke avisa e nao reverte) falhou'],
   ['scripts/verificar-legenda-sincronizada.js', 'Legenda no ritmo da voz (tempo de cada letra no WAV, palavra dita na tela) falhou'],
   ['scripts/verificar-barra-perola.js', 'Barra Perola (abas acessiveis, pilula deslizante, reduzir movimento, teclado no fluxo) falhou'],
+  ['scripts/verificar-sessao-diaria.js', 'Sessao diaria (regra do dia, linha do tempo, motor, tela e cartao) falhou'],
+  ['scripts/verificar-biblioteca-sessao.js', 'Biblioteca da sessao (textos das aberturas e viagens) falhou'],
+  // o site toca os mesmos 888 clipes embutidos: portao completo, sem flag
+  ['scripts/verificar-audio-sessao.js', 'Audio embutido da sessao (888 clipes, manifesto e mapa) falhou'],
 ];
 
 function assert(condition, message) {

@@ -1,7 +1,7 @@
 {
   "app": {
     "brand": "Celeste",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "defaultLocale": "pt-BR",
     "secondaryLocale": "en-US",
     "businessModel": "free_download_with_ios_subscription_since_1.0.2_web_and_android_free",
