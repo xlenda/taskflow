@@ -1,6 +1,8 @@
 param(
   [ValidateSet('list', 'push', 'prepare-reporting', 'report-expansion', 'report-cutover', 'app-attest-keys')]
-  [string]$Action = 'list'
+  [string]$Action = 'list',
+  # Confirms the push for the Supabase CLI when it runs without a terminal (agent mode); use only after the owner said yes.
+  [switch]$ConfirmPush
 )
 
 $ErrorActionPreference = 'Stop'
@@ -278,7 +280,9 @@ try {
     Invoke-AppAttestContractCheck
     Write-Output 'Migration 015 validada: chaves do App Attest com RLS e janela do contador, sem acesso anon/authenticated e RPCs so do service_role.'
   } elseif ($Action -eq 'push') {
-    & $npxExecutable --yes supabase@latest db push --db-url $env:CELESTE_MIGRATION_DB_URL
+    $pushConfirm = @()
+    if ($ConfirmPush) { $pushConfirm = @('--yes') }
+    & $npxExecutable --yes supabase@latest db push --db-url $env:CELESTE_MIGRATION_DB_URL @pushConfirm
   } else {
     & $npxExecutable --yes supabase@latest migration list --db-url $env:CELESTE_MIGRATION_DB_URL
   }
