@@ -1220,13 +1220,20 @@ async function main() {
       ),
       time: ritual.reminderTime,
       phrase: ritual.wakeAffirmationText,
+      sequence: (ritual.wakeSequence || []).map((entry) => (typeof entry === 'string' ? entry : entry && entry.id)),
     };
   });
+  // 1.0.3: the alarm sound is the FIRST item of the sequence, of any kind (here the Anchor Scene, cut at a sentence
+  // end, <= 280 characters); her own phrase stays in the sequence as the third item.
   if (
     webAlarmState.enabled ||
     webAlarmState.disabled ||
     webAlarmState.time !== '06:30' ||
-    webAlarmState.phrase !== customWake
+    !String(webAlarmState.sequence[0] || '').startsWith('anchor:') ||
+    !webAlarmState.sequence.includes('custom') ||
+    typeof webAlarmState.phrase !== 'string' ||
+    !webAlarmState.phrase.trim() ||
+    webAlarmState.phrase.length > 280
   ) {
     throw new Error(`Web não salvou o rascunho corretamente: ${JSON.stringify(webAlarmState)}`);
   }
