@@ -9,6 +9,7 @@ import * as Speech from 'expo-speech';
 import AiContentReportAction from '../components/AiContentReportAction';
 import GradientCover from '../components/GradientCover';
 import SessionCheckin from '../components/SessionCheckin';
+import { MAX_DAILY_SESSION_ATTEMPTS } from '../services/generateDailySession';
 import { SERIF } from '../constants/brand';
 import { CLOUD_CONSENT_VERSION } from '../constants/cloudConsent';
 import { SESSION_CLIP_SECONDS } from '../constants/sessionAudio';
@@ -402,9 +403,13 @@ export default function SessionScreen() {
   const cachedNext = useRef(null);
   useEffect(() => {
     if (view !== 'checkin' || !cloudVoice || !nextTexts || cachedNext.current === nextTexts) return;
+    // Only the final texts get a voice: the AI's, or the device's when no AI attempt is coming (no consent: 0 attempts;
+    // or the cap reached). The device's placeholder saved while the AI writes (attempts 1-2) is skipped: voicing it
+    // paid the passages twice on every answered day (seen in production, 01/12). Tomorrow's opening caches whatever
+    // is final then.
+    const attempts = Number.isInteger(nextTexts.aiAttempts) ? nextTexts.aiAttempts : 0;
+    if (nextTexts.source !== 'ai' && attempts > 0 && attempts < MAX_DAILY_SESSION_ATTEMPTS) return;
     cachedNext.current = nextTexts;
-    // ponytail: texts written by the device after a failed request are cached too; if the AI answers on a later
-    // opening, those passages are generated again (at most 2 retries per session). Wait for the retry if that cost shows.
     const passageLang = nextTexts.lang === 'en' ? 'en' : 'pt';
     cachePersonal(
       [nextTexts.recognition, ...(nextTexts.affirmations || []), nextTexts.closing].map((text) => ({ text, lang: passageLang }))
