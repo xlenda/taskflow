@@ -394,6 +394,7 @@ async function verifyStaleAlarmFailureCannotCancelNewIntent(platformOS) {
     'cancelAffirmationAlarm',
     'DEFAULT_AFFIRMATION_ALARM_ID',
     'AppState',
+    'cancelWakeReminders',
     `${componentSource}\nreturn NativeAlarmContentSync;`
   )(
     fakeReact,
@@ -422,7 +423,9 @@ async function verifyStaleAlarmFailureCannotCancelNewIntent(platformOS) {
       return { ok: true };
     },
     'c31e57e0-75ee-4de2-9526-0cc321f55a11',
-    { addEventListener: () => ({ remove() {} }) }
+    { addEventListener: () => ({ remove() {} }) },
+    // 1.0.3: the old notification reminders (iOS < 26) are cleared before AlarmKit; none here
+    async () => ({ ok: true })
   );
 
   const renderContentEffect = async (state) => {
