@@ -11,7 +11,7 @@ import { resolveSavedLang } from '../constants/i18n';
 import { isNarratorId } from '../constants/narrators';
 import { todayISO, streakFrom } from '../utils/date';
 import { applySessionCheckin, hasGuidedSession } from '../utils/guidedSession';
-import { attachNext, createDailySession, markHeard, nextDayISO, normalizeDailySession, rollover } from '../utils/dailySession';
+import { attachNext, markHeard, nextDayISO, normalizeDailySession, placeSessionTexts, rollover } from '../utils/dailySession';
 import { dreamToAffirmation } from '../utils/dreamToAffirmation';
 import {
   createPracticeReceipt,
@@ -30,7 +30,9 @@ import {
   journeyVisualStatusKey,
   normalizePersonalJourneySuite,
   personalJourneyItemsForState,
+  markSuiteTried,
   personalVisionOptionsForState,
+  requestFirstSuiteOnce,
   suiteUpgradeRequest,
   upgradeSuiteOnce,
 } from '../utils/personalJourney';
@@ -44,7 +46,7 @@ import {
   snapshotManifestationContent,
 } from '../utils/manifestationLanguage';
 import { generatePersonalizedScene } from '../services/generatePersonalizedScene';
-import { resolveDailySessionTexts } from '../services/generateDailySession';
+import { localSessionTexts, resolveDailySessionTexts } from '../services/generateDailySession';
 import { generatePersonalizedVisual } from '../services/generatePersonalizedVisual';
 import { translateManifestationScene } from '../services/translateManifestationScene';
 import {
@@ -886,6 +888,12 @@ function mergeDefensivo(parsed) {
   return st;
 }
 
+// The texts of daily session `number` placed where they belong (placeSessionTexts); the same state when they have no place.
+function withSessionTexts(s, number, texts) {
+  const ds = placeSessionTexts(s.dailySession, number, texts);
+  return ds === s.dailySession ? s : { ...s, dailySession: ds };
+}
+
 export function AppProvider({ children }) {
   const [state, setState] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -1083,6 +1091,35 @@ export function AppProvider({ children }) {
     });
   }
 
+  // Applies change(state) now and resolves true once it is on disk; false when it changed nothing, the disk refused it
+  // or a reset/import owns the storage. What must survive a closed app goes through here BEFORE a paid request: the
+  // daily session's attempt and the day of a suite request.
+  const commitDurably = useCallback((change) => {
+    const current = stateRef.current;
+    if (
+      !current ||
+      !hydratedRef.current ||
+      !writerRef.current ||
+      storageMutationRef.current ||
+      pendingResetRevisionRef.current ||
+      pendingImportRevisionRef.current
+    ) return Promise.resolve(false);
+    const next = change(current);
+    if (!next || next === current) return Promise.resolve(false);
+    setState((latest) => (latest === current ? next : latest ? change(latest) : latest));
+    const snapshot = pendingOnboardingRef.current ? { ...next, onboardingDone: true } : next;
+    const revision = writerRef.current.enqueue(JSON.stringify(snapshot));
+    return writerRef.current.waitFor(revision, STORAGE_WRITE_TIMEOUT_MS);
+  }, []);
+  // commitDurably for one generation: a reset or an import in the meantime saves nothing (false).
+  const commitForEpoch = useCallback(
+    (generationEpoch) => (change) =>
+      !mountedRef.current || generationEpoch !== generationEpochRef.current
+        ? Promise.resolve(false)
+        : commitDurably((current) => (generationEpoch === generationEpochRef.current ? change(current) : current)),
+    [commitDurably]
+  );
+
   const loadStoredState = useCallback(() => {
     const attempt = readAttemptRef.current + 1;
     readAttemptRef.current = attempt;
@@ -1198,6 +1235,11 @@ export function AppProvider({ children }) {
       break;
     }
     if (!target || !candidate) return;
+    // The anchor's request also writes the paid suite: once a day, like every suite request, so a failing server is
+    // not asked again at every opening (the day is on disk before the request).
+    const includeJourneySuite = target.id === state.anchorSceneId || target.origin === 'onboarding-anchor';
+    const today = todayISO();
+    if (includeJourneySuite && target.journeySuiteByLang?.suiteUpgradeTriedOn === today) return;
 
     localSceneUpgradeEpochRef.current = generationEpoch;
     const sourceVariant = target.lang === candidate.lang
@@ -1210,14 +1252,14 @@ export function AppProvider({ children }) {
     const candidateTitle = shortText(sourceVariant && sourceVariant.title, 160) || target.title;
 
     void (async () => {
+      if (includeJourneySuite && !(await markSuiteTried(commitForEpoch(generationEpoch), target.id, today))) return;
       if (await automaticTextsPaused()) return;
       const remote = await generatePersonalizedScene({
         desire: candidateTitle,
         category: target.category || 'Wealth',
         lang: candidate.lang,
         profile: state.profile,
-        includeJourneySuite:
-          target.id === state.anchorSceneId || target.origin === 'onboarding-anchor',
+        includeJourneySuite,
       });
       applyRemoteSceneUpgrade({
         id: candidate.id,
@@ -1232,7 +1274,7 @@ export function AppProvider({ children }) {
       // The interpreted local v2 copy remains readable; a later app launch can retry.
       pauseAutomaticTextsAfterRefusal(error);
     });
-  }, [applyRemoteSceneUpgrade, state]);
+  }, [applyRemoteSceneUpgrade, commitForEpoch, state]);
 
   useEffect(() => {
     if (
@@ -1243,27 +1285,29 @@ export function AppProvider({ children }) {
       !cloudTextConsent(state.profile)
     ) return;
     const generationEpoch = generationEpochRef.current;
+    // One try per process and day: an app left suspended overnight tries again the next day (on its return to the
+    // foreground, which re-runs this effect); the saved day keeps it to one paid request a day across launches.
+    const today = todayISO();
+    const lockKey = `${generationEpoch}:${today}`;
     if (
       localSceneUpgradeEpochRef.current === generationEpoch ||
-      journeySuiteUpgradeEpochRef.current === generationEpoch
+      journeySuiteUpgradeEpochRef.current === lockKey
     ) return;
     const anchor =
       state.manifestations.find((item) => item.id === state.anchorSceneId) ||
       state.manifestations.find((item) => item.origin === 'onboarding-anchor');
     if (!anchor) return;
+    // the day of the request goes to disk before the request (false: not saved, nothing is sent)
+    const update = commitForEpoch(generationEpoch);
     if (anchor.journeySuiteByLang?.[state.lang]?.source === 'remote') {
       // 1.0.3: one-time upgrade of a paid suite written before format 2. One request with the briefs of her images;
       // only the words change (ids, images, her edits and the Anchor Scene stay); a failure waits for another day.
-      const today = todayISO();
       if (!suiteUpgradeRequest(state, today)) return;
-      journeySuiteUpgradeEpochRef.current = generationEpoch;
+      journeySuiteUpgradeEpochRef.current = lockKey;
       void upgradeSuiteOnce({
         state,
         today,
-        update: (change) => {
-          if (!mountedRef.current || generationEpoch !== generationEpochRef.current) return;
-          setState((current) => (current && generationEpoch === generationEpochRef.current ? change(current) : current));
-        },
+        update,
         generate: async (request) => {
           if (await automaticTextsPaused()) return null;
           return generatePersonalizedScene({
@@ -1279,17 +1323,25 @@ export function AppProvider({ children }) {
       return;
     }
 
-    journeySuiteUpgradeEpochRef.current = generationEpoch;
+    // The first paid suite: once a day too, so a failing server is not asked again at every opening.
+    if (anchor.journeySuiteByLang?.suiteUpgradeTriedOn === today) return;
+    journeySuiteUpgradeEpochRef.current = lockKey;
     const profileFingerprint = JSON.stringify(state.profile || {});
-    void (async () => {
-      if (await automaticTextsPaused()) return;
-      const remote = await generatePersonalizedScene({
-        desire: anchor.title,
-        category: anchor.category || 'Wealth',
-        lang: state.lang,
-        profile: state.profile,
-        includeJourneySuite: true,
-      });
+    void requestFirstSuiteOnce({
+      state,
+      today,
+      update,
+      generate: async () => {
+        if (await automaticTextsPaused()) return null;
+        return generatePersonalizedScene({
+          desire: anchor.title,
+          category: anchor.category || 'Wealth',
+          lang: state.lang,
+          profile: state.profile,
+          includeJourneySuite: true,
+        });
+      },
+    }).then((remote) => {
       applyRemoteJourneySuite({
         id: anchor.id,
         lang: state.lang,
@@ -1297,11 +1349,11 @@ export function AppProvider({ children }) {
         remote,
         generationEpoch,
       });
-    })().catch((error) => {
-      // The complete local 6+6 suite remains available; retry happens next launch.
+    }).catch((error) => {
+      // The complete local 6+6 suite remains available; another day tries again.
       pauseAutomaticTextsAfterRefusal(error);
     });
-  }, [applyRemoteJourneySuite, state]);
+  }, [applyRemoteJourneySuite, commitForEpoch, foregroundCount, state]);
 
   // ----- Sessão diária (spec 4 e 7) -----
   // Voltar ao primeiro plano confere de novo o dia: a sessão seguinte entra quando o dia dela chega.
@@ -1312,18 +1364,11 @@ export function AppProvider({ children }) {
     return () => subscription?.remove?.();
   }, []);
 
-  // Guarda os textos da sessão `number` onde ela estiver: a 1ª que nasce, a atual ainda não ouvida, ou a seguinte
-  // depois da resposta. Qualquer outro caso (ela ouviu no meio do pedido) deixa tudo como está.
+  // Guarda os textos da sessão `number` onde ela estiver (placeSessionTexts): a 1ª que nasce, a atual ainda não
+  // ouvida, ou a seguinte depois da resposta. Qualquer outro caso (ela ouviu no meio do pedido) deixa tudo como está.
   const storeSessionTexts = useCallback((number, texts, generationEpoch) => {
     if (!mountedRef.current) return;
-    setState((s) => {
-      if (!s || generationEpoch !== generationEpochRef.current) return s;
-      const ds = s.dailySession;
-      if (!ds) return number === 1 ? { ...s, dailySession: createDailySession(texts) } : s;
-      if (number === ds.number && !ds.heardOn) return { ...s, dailySession: { ...ds, texts } };
-      if (number === ds.number + 1 && ds.answeredOn) return { ...s, dailySession: attachNext(ds, texts) };
-      return s;
-    });
+    setState((s) => (s && generationEpoch === generationEpochRef.current ? withSessionTexts(s, number, texts) : s));
   }, []);
 
   const sessionExists = useMemo(
@@ -1349,7 +1394,9 @@ export function AppProvider({ children }) {
     const number = !ds ? 1 : next ? ds.number + 1 : ds.number;
     const previous = !ds ? null : next ? (ds.next ? ds.next.texts : null) : ds.texts;
     const generationEpoch = generationEpochRef.current;
-    const askedKey = `${generationEpoch}:${number}`;
+    // Once per opening and per return to the foreground (a failure or a lost connection gets another try then);
+    // aiAttempts, saved before each request, stays the cap of 3 per session across launches.
+    const askedKey = `${generationEpoch}:${foregroundCount}:${number}`;
     // A sessão que ela pode abrir agora nunca espera a rede: nasce com o texto do aparelho e a IA troca depois.
     const localFirst = !previous && !next;
     if (!localFirst && dailyTextsAskedRef.current.has(askedKey)) return;
@@ -1371,13 +1418,15 @@ export function AppProvider({ children }) {
         checkinText: checkin ? checkin.text : '',
         usedAffirmations: next ? [...before, ...ds.texts.affirmations] : before,
         day: followingDay && followingDay > today ? followingDay : today,
+        // the attempt is on disk before anything is sent: a closed app never gets a 4th paid attempt
+        beforeRequest: (charged) => commitForEpoch(generationEpoch)((s) => withSessionTexts(s, number, charged)),
       });
       if (out.error === 'native_attestation_required') {
         pauseAutomaticTextsAfterRefusal({ message: 'scene_api_403', code: out.error });
       }
       if (out.texts !== previous) storeSessionTexts(number, out.texts, generationEpoch);
     })().catch(() => {});
-  }, [dailySession, sessionExists, foregroundCount, storeSessionTexts]);
+  }, [dailySession, sessionExists, foregroundCount, storeSessionTexts, commitForEpoch]);
 
   const retryLoad = useCallback(() => {
     loadStoredState();
@@ -2505,24 +2554,32 @@ export function AppProvider({ children }) {
     }));
   }, []);
 
-  // Sessão diária. Ouviu até o fim: `day` é o dia em que a sessão abriu (a tela o congela) e `number` a sessão
-  // aberta, para a virada da meia-noite não marcar a sessão seguinte. Reouvir não muda nada.
+  // Sessão diária. Ouviu até o fim: `day` é o dia em que a sessão abriu (a tela o congela), `number` a sessão
+  // aberta (a virada da meia-noite não marca a seguinte) e `heardTexts` os textos que tocaram: eles ficam como os da
+  // sessão, mesmo que a IA tenha respondido no meio (congelar ao ouvir: o que ela ouviu é o que fica; antes disso a
+  // tela já toca a sua cópia congelada ao abrir). Sem sessão guardada, a sessão 1 nasce aqui (com esses textos ou os
+  // do aparelho), para o check-in nunca ser recusado depois de ela ouvir tudo. Reouvir não muda nada.
   const markSessionHeard = useCallback(
-    (day, number) =>
+    (day, number, heardTexts) =>
       setState((s) => {
         if (!s) return s;
-        const ds = markHeard(rollover(s.dailySession, day), day, number);
+        const current = rollover(s.dailySession, day);
+        const texts = heardTexts || (current ? undefined : localSessionTexts(s, 1, day));
+        const ds = markHeard(current, day, number, texts);
         return ds === s.dailySession ? s : { ...s, dailySession: ds };
       }),
     []
   );
   // A resposta do check-in: guarda a resposta e conta o dia em que ela ouviu, numa gravação só. A sessão seguinte
-  // nasce logo depois (o efeito acima vê a resposta e pede os textos).
-  const answerSessionCheckin = useCallback(
-    ({ day, text, via } = {}) =>
-      setState((s) => (s ? applySessionCheckin(s, { day: day || todayISO(), text, via, now: new Date().toISOString() }) : s)),
-    []
-  );
+  // nasce logo depois (o efeito acima vê a resposta e pede os textos). -> { counted }: false = recusada (sem ter
+  // ouvido, já respondida ou com menos de 2 letras), para a tela dizer isso em vez de desligar o botão calada.
+  const answerSessionCheckin = useCallback(({ day, text, via } = {}) => {
+    const input = { day: day || todayISO(), text, via, now: new Date().toISOString() };
+    const current = stateRef.current;
+    const counted = !!current && applySessionCheckin(current, input) !== current;
+    setState((s) => (s ? applySessionCheckin(s, input) : s));
+    return { counted };
+  }, []);
   // Os textos da sessão seguinte (só depois da resposta); chamar de novo troca os textos.
   const setNextSessionTexts = useCallback(
     (texts) =>

@@ -1583,7 +1583,113 @@ const fetchImpl = async (_url, options) => {
     manifestations: [{ ...oldPaid.manifestations[0], journeySuiteByLang: { originLang: 'pt', localVersion: 2 } }],
   }, never);
   assert.strictEqual(neverCalls.length, 0, 'suite local ou ja no formato 2: nenhum pedido');
+
+  // CX10: the day goes to disk BEFORE the 12-unit request; a save that fails sends nothing.
+  const savingOrder = [];
+  let pendingSave;
+  let diskState = loadSaved(oldPaid);
+  const upgrading = personalJourney.upgradeSuiteOnce({
+    state: diskState,
+    today,
+    update: (change) => {
+      diskState = change(diskState);
+      savingOrder.push('save-started');
+      return new Promise((resolve) => {
+        pendingSave = () => {
+          savingOrder.push('saved');
+          resolve(true);
+        };
+      });
+    },
+    generate: async () => {
+      savingOrder.push('request');
+      return null;
+    },
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepStrictEqual(savingOrder, ['save-started'], 'nenhum pedido pago antes de o dia estar no disco');
+  pendingSave();
+  await upgrading;
+  assert.deepStrictEqual(savingOrder, ['save-started', 'saved', 'request'], 'o pedido sai so depois de gravar o dia');
+  const notSavedCalls = [];
+  assert.strictEqual(
+    await personalJourney.upgradeSuiteOnce({
+      state: loadSaved(oldPaid),
+      today,
+      update: async () => false,
+      generate: async (request) => {
+        notSavedCalls.push(request);
+        return null;
+      },
+    }),
+    false
+  );
+  assert.strictEqual(notSavedCalls.length, 0, 'disco recusou o dia: nenhum pedido pago');
+
+  // D6: the FIRST paid suite (the anchor still on the local one) is asked once a day too: a failing server is not
+  // asked again at every opening (10 openings, one request), and another day tries again.
+  const localSuite = {
+    ...oldPaid,
+    manifestations: [{ ...oldPaid.manifestations[0], journeySuiteByLang: { originLang: 'pt', localVersion: 2 } }],
+  };
+  const openFirst = async (saved, generate, day = today) => {
+    let current = loadSaved(saved);
+    const renders = [];
+    for (let render = 0; render < 3; render += 1) {
+      renders.push(
+        personalJourney.requestFirstSuiteOnce({
+          state: current,
+          today: day,
+          update: (change) => {
+            current = change(current);
+          },
+          generate,
+        }).catch(() => null)
+      );
+    }
+    await Promise.all(renders);
+    return current;
+  };
+  let firstCalls = 0;
+  const firstFailing = async () => {
+    firstCalls += 1;
+    throw new Error('scene_api_503');
+  };
+  let firstSaved = localSuite;
+  for (let opening = 0; opening < 10; opening += 1) firstSaved = await openFirst(firstSaved, firstFailing);
+  assert.strictEqual(firstCalls, 1, `primeira suite com o servidor falhando: 10 aberturas = 1 pedido (foram ${firstCalls})`);
+  firstSaved = await openFirst(firstSaved, firstFailing, '2026-12-01');
+  assert.strictEqual(firstCalls, 2, 'outro dia: uma nova tentativa');
+  assert.strictEqual(
+    await personalJourney.requestFirstSuiteOnce({ state: loadSaved(localSuite), today, update: async () => false, generate: firstFailing }),
+    null
+  );
+  assert.strictEqual(firstCalls, 2, 'disco recusou o dia: nenhum pedido da primeira suite');
+
+  // The provider wires it: every suite request (the upgrade, the first suite and the anchor's local-scene upgrade that
+  // carries the suite) saves the day through commitForEpoch before the request; the lock is per process AND day and the
+  // effect runs again on the return to the foreground (CX9).
+  const suiteEffectStart = appContextSource.indexOf('const lockKey = `${generationEpoch}:${today}`;');
+  const suiteEffect = appContextSource.slice(suiteEffectStart, appContextSource.indexOf('// ----- Sessão diária', suiteEffectStart));
+  assert.ok(
+    suiteEffectStart > 0 &&
+      suiteEffect.includes('journeySuiteUpgradeEpochRef.current === lockKey') &&
+      (suiteEffect.match(/journeySuiteUpgradeEpochRef\.current = lockKey;/g) || []).length === 2 &&
+      suiteEffect.includes('const update = commitForEpoch(generationEpoch);') &&
+      /if \(anchor\.journeySuiteByLang\?\.suiteUpgradeTriedOn === today\) return;\s*journeySuiteUpgradeEpochRef\.current = lockKey;\s*[\s\S]{0,120}void requestFirstSuiteOnce\(\{/.test(suiteEffect) &&
+      /\}, \[applyRemoteJourneySuite, commitForEpoch, foregroundCount, state\]\);/.test(suiteEffect),
+    'AppContext: trava da suite por processo e dia, reavaliada no primeiro plano, e a primeira suite uma vez por dia'
+  );
+  const sceneEffectStart = appContextSource.indexOf("const includeJourneySuite = target.id === state.anchorSceneId || target.origin === 'onboarding-anchor';");
+  const sceneEffect = appContextSource.slice(sceneEffectStart, appContextSource.indexOf('generatePersonalizedScene({', sceneEffectStart));
+  assert.ok(
+    sceneEffectStart > 0 &&
+      sceneEffect.includes('if (includeJourneySuite && target.journeySuiteByLang?.suiteUpgradeTriedOn === today) return;') &&
+      sceneEffect.includes('if (includeJourneySuite && !(await markSuiteTried(commitForEpoch(generationEpoch), target.id, today))) return;'),
+    'AppContext: a cena local da ancora (que leva a suite) tambem pede uma vez por dia, com o dia gravado antes'
+  );
   console.log('atualizacao unica: ok (5 aberturas no mesmo dia = 1 pedido, v1 sem laco, briefs, imagens e edicao intactos)');
+  console.log('suite uma vez por dia: ok (dia no disco antes do pedido; primeira suite com servidor falhando: 10 aberturas = 1 pedido)');
 
   // The real handler: a suite whose affirmations open alike is refused and the one retry carries the targeted
   // repair; the second answer (all openings different) is served.

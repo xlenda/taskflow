@@ -111,7 +111,7 @@ function buildPersonalJourneySuites({ desire, profile, stored, originLang, categ
   return {
     originLang: sourceLang,
     localVersion,
-    // the day the one-time format-2 upgrade was asked: at most one request per day, whatever happened
+    // the day a paid suite was last asked (the first one or the format-2 upgrade): at most one a day, whatever happened
     ...(isDay(source.suiteUpgradeTriedOn) ? { suiteUpgradeTriedOn: source.suiteUpgradeTriedOn } : {}),
     // Local suites are deterministic fallbacks and are rebuilt when their
     // contract changes. Remote suites are paid personal content and must never
@@ -286,13 +286,32 @@ function updateSuites(state, manifestationId, change) {
   };
 }
 
+// Any paid suite request (the first remote suite or the one-time format-2 upgrade) records its day BEFORE it is sent.
+// `update(change)` applies change(state) to the latest state and may return the save as a promise: false = not on
+// disk, and nothing is sent (a closed app must not repeat a paid request the same day). -> whether it was recorded.
+async function markSuiteTried(update, manifestationId, today) {
+  const saved = await update((current) =>
+    updateSuites(current, manifestationId, (suites) => ({ ...suites, suiteUpgradeTriedOn: today }))
+  );
+  return saved !== false;
+}
+
+// The first paid suite (the anchor still has the local one): at most one request a day too, so a server that keeps
+// failing is asked once a day instead of at every opening. `generate()` asks the server. -> its answer, or null.
+async function requestFirstSuiteOnce({ state, today, update, generate }) {
+  const anchor = anchorManifestationForState(state);
+  if (!anchor || sourceObject(anchor.journeySuiteByLang).suiteUpgradeTriedOn === today) return null;
+  if (!(await markSuiteTried(update, anchor.id, today))) return null;
+  return generate();
+}
+
 // One request, then nothing more that day: the day is saved BEFORE the request, so a failure, a closed app or five
 // openings wait for another day. Only a format-2 answer is merged (a provider without it answers v1: kept as is).
-// `update(change)` applies change(state) to the latest state; `generate(request)` asks the server.
+// `update(change)` as in markSuiteTried; `generate(request)` asks the server.
 async function upgradeSuiteOnce({ state, today, update, generate }) {
   const request = suiteUpgradeRequest(state, today);
   if (!request) return false;
-  update((current) => updateSuites(current, request.manifestationId, (suites) => ({ ...suites, suiteUpgradeTriedOn: today })));
+  if (!(await markSuiteTried(update, request.manifestationId, today))) return false;
   const remote = await generate(request);
   const upgraded = remote && remote.journeySuite;
   if (!upgraded || upgraded.contentFormat !== 2) return false;
@@ -311,10 +330,12 @@ module.exports = {
   anchorManifestationForState,
   buildPersonalJourneySuites,
   journeyVisualStatusKey,
+  markSuiteTried,
   mergeUpgradedSuite,
   normalizePersonalJourneySuite,
   personalJourneyItemsForState,
   personalVisionOptionsForState,
+  requestFirstSuiteOnce,
   stripFutureFrame,
   suiteUpgradeRequest,
   upgradeSuiteOnce,

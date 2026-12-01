@@ -1978,8 +1978,9 @@ async function handler(req, res) {
   const apiKey = cleanText(process.env.GEMINI_API_KEY || '', 512);
   const textProvidersReady = textProvider.hasConfiguredProvider();
   const geminiReady = Boolean(apiKey) && process.env.GEMINI_PAID_DATA_TERMS_ACCEPTED === '1';
-  // the daily session never falls to Gemini: the privacy page names only Anthropic and OpenAI for it
-  if (!textProvidersReady && (daily || !geminiReady)) {
+  // a scene with no provider at all is refused before any identity or quota call; the daily session waits for its
+  // care check below (the fixed welcome text needs no provider)
+  if (!daily && !textProvidersReady && !geminiReady) {
     return sendJson(res, 503, 'generation_not_configured');
   }
 
@@ -1992,6 +1993,11 @@ async function handler(req, res) {
   if (daily && validated.value.care) {
     await paidAccess.releasePaidRequest(access).catch(() => {});
     return res.status(200).json({ dailySession: dailySessionResponse(careDailyTexts(validated.value.lang), true) });
+  }
+  // the daily session never falls to Gemini: the privacy page names only Anthropic and OpenAI for it
+  if (daily && !textProvidersReady) {
+    await paidAccess.releasePaidRequest(access).catch(() => {});
+    return sendJson(res, 503, 'generation_not_configured');
   }
   const committedAccess = await paidAccess.commitPaidRequest(access);
   if (!committedAccess.ok) {

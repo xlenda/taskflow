@@ -66,6 +66,7 @@
     "verify:session-audio": "node scripts/verificar-audio-sessao.js",
     "verify:session-library": "node scripts/verificar-biblioteca-sessao.js",
     "verify:daily-session": "node scripts/verificar-sessao-diaria.js",
+    "verify:daily-session-state": "node scripts/verificar-sessao-diaria-estado.js",
     "verify:manifestation-language": "node scripts/verificar-traducao-manifestacao.js",
     "verify:translation-api": "node scripts/verificar-api-traducao.js",
     "verify:suggestion-route": "node scripts/verificar-rota-sugestao.js",

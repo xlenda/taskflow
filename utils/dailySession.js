@@ -251,7 +251,8 @@ function localDailyTexts({ desire, lang, checkinText, journeyAction, usedAffirma
   const bank = BANKS[locale];
   const n = Number.isFinite(number) ? Math.abs(Math.floor(number)) : 1;
   const checkin = clean(checkinText, DAILY_TEXT_LIMITS.checkin);
-  if (checkin && CARE_SIGNALS[locale].test(checkin)) return careDailyTexts(locale);
+  // a risk signal in either language, whatever the app language (she may answer in the other one), as on the server
+  if (checkin && (CARE_SIGNALS.pt.test(checkin) || CARE_SIGNALS.en.test(checkin))) return careDailyTexts(locale);
   const [recognitionMin, recognitionMax] = DAILY_TEXT_LIMITS.recognition;
   const ownDesire = clean(desire, 240).replace(/[.!?;,:\s]+$/, '');
   const word = checkin ? herWord(checkin, locale) : '';
@@ -357,10 +358,26 @@ function createDailySession(texts) {
 }
 
 // Ouviu até o fim: grava só a 1ª vez. `number` (o da sessão aberta) impede que o fim de uma sessão reouvida marque a
-// seguinte quando a virada da meia-noite troca a sessão no meio.
-function markHeard(ds, dayISO, number) {
-  if (!ds || ds.heardOn || !isDay(dayISO) || (number !== undefined && number !== ds.number)) return ds;
-  return { ...ds, heardOn: dayISO };
+// seguinte quando a virada da meia-noite troca a sessão no meio. `heardTexts` (os textos que tocaram) ficam como os
+// textos da sessão: a IA pode ter respondido enquanto ela ouvia o texto do aparelho, e o relatório e o histórico dizem
+// o que ela ouviu. Sem sessão guardada (a 1ª, ouvida antes de nascer), ela nasce aqui com esses textos: sem isso o
+// check-in seria recusado em silêncio.
+function markHeard(ds, dayISO, number, heardTexts) {
+  const heard = isTexts(heardTexts) ? heardTexts : null;
+  const base = ds || (heard && (number === undefined || number === 1) ? createDailySession(heard) : null);
+  if (!base || base.heardOn || !isDay(dayISO) || (number !== undefined && number !== base.number)) return ds;
+  if (!heard) return { ...base, heardOn: dayISO };
+  const used = heard.used || base.texts.used;
+  return { ...base, heardOn: dayISO, texts: used ? { ...heard, used } : heard };
+}
+
+// Os textos da sessão `number` onde ela estiver: a 1ª que nasce, a atual ainda não ouvida, ou a seguinte depois da
+// resposta. Qualquer outro caso (ela ouviu no meio do pedido) devolve o mesmo objeto.
+function placeSessionTexts(ds, number, texts) {
+  if (!ds) return number === 1 ? createDailySession(texts) : ds;
+  if (number === ds.number && !ds.heardOn) return { ...ds, texts };
+  if (number === ds.number + 1 && ds.answeredOn) return attachNext(ds, texts);
+  return ds;
 }
 
 // -> { ds, countedDay }: countedDay é o dia em que ouviu; null sem ter ouvido, já respondida ou com menos de 2 letras.
@@ -405,6 +422,7 @@ module.exports = {
   markHeard,
   nextDayISO,
   normalizeDailySession,
+  placeSessionTexts,
   rollover,
   sessionCardState,
   validDailyTexts,

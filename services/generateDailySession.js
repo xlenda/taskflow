@@ -150,11 +150,36 @@ export function settleDailySessionTexts({ consent, result, previous, input = {} 
   return { texts, retry: mayRequestDailySession({ consent, texts }) };
 }
 
+// What the request and the device's own texts start from: her anchor's title and the week's journey on `day`.
+function dailySessionInput({ state, number, checkinText, usedAffirmations, day }) {
+  const lang = state && state.lang === 'en' ? 'en' : 'pt';
+  const anchor = anchorManifestationForState(state);
+  const title = txt(anchor && anchor.title, lang);
+  return {
+    profile: state && state.profile,
+    lang,
+    desire: title,
+    sceneTitle: title,
+    journey: journeyForDay(day),
+    checkinText,
+    usedAffirmations,
+    number,
+  };
+}
+
+/** The device's own texts for session `number`, with no request (a session heard before its texts were stored). */
+export function localSessionTexts(state, number, day) {
+  return settleDailySessionTexts({ input: dailySessionInput({ state, number, day }) }).texts;
+}
+
 /**
  * One opening's work for the texts of session `number` (not heard yet): at most one request to the server, else the
  * device's own texts. state: the app state (anchor scene, profile, lang); previous: the texts stored for this
  * session, null the first time; checkinText: her latest answer; usedAffirmations: the ones before this session;
  * day: the day she will hear it (the week's journey). `request` only changes in tests.
+ * beforeRequest(texts) -> Promise<boolean>: saves the attempt before anything is sent (texts = what stays if the
+ * request fails: the device's texts with aiAttempts + 1); anything but true = not saved, and nothing is sent, so an
+ * app closed mid-request never gets a 4th paid attempt.
  * -> { texts, retry, asked, error }: texts === previous when nothing changed; `used` travels with new texts.
  */
 export async function resolveDailySessionTexts({
@@ -165,28 +190,22 @@ export async function resolveDailySessionTexts({
   usedAffirmations,
   day,
   request = requestDailySession,
+  beforeRequest = async () => true,
   signal,
 } = {}) {
-  const lang = state && state.lang === 'en' ? 'en' : 'pt';
-  const anchor = anchorManifestationForState(state);
-  const title = txt(anchor && anchor.title, lang);
-  const input = {
-    profile: state && state.profile,
-    lang,
-    desire: title,
-    sceneTitle: title,
-    journey: journeyForDay(day),
-    checkinText,
-    usedAffirmations,
-    number,
-  };
+  const input = dailySessionInput({ state, number, checkinText, usedAffirmations, day });
   const body = buildDailySessionRequest(input);
   const consent = body !== null;
-  const asked = mayRequestDailySession({ consent, heard: false, texts: previous });
+  const withUsed = (texts) => ({ ...texts, used: lastUsed(usedAffirmations) });
+  let asked = mayRequestDailySession({ consent, heard: false, texts: previous });
+  if (asked) {
+    const charged = settleDailySessionTexts({ consent, result: { ok: false, error: 'pending' }, previous, input });
+    asked = (await beforeRequest(withUsed(charged.texts))) === true;
+  }
   const result = asked ? await request(body, { signal }) : undefined;
   const settled = settleDailySessionTexts({ consent, result, previous, input });
   return {
-    texts: settled.texts === previous ? previous : { ...settled.texts, used: lastUsed(usedAffirmations) },
+    texts: settled.texts === previous ? previous : withUsed(settled.texts),
     retry: settled.retry,
     asked,
     error: result && !result.ok ? result.error : null,

@@ -1698,6 +1698,37 @@ test('Celeste text providers are bounded, structured, and fail over only when sa
     assert.deepStrictEqual(providerCalls(calls), [], 'never a Gemini call for the daily session');
   });
 
+  // CX1: the fixed welcome text needs no provider, so a risk signal is answered even with no text provider configured
+  // (in either language, whatever the app language); without providers the plain session is 503 and costs no quota.
+  await t.test('daily session with no text provider: care still answers, the rest is 503 with the quota released', async () => {
+    for (const [lang, text] of [['pt', 'hoje nao aguento mais, queria sumir'], ['pt', "honestly I can't go on like this"]]) {
+      configureSceneRoute();
+      const access = recordAccess();
+      for (const key of ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'GEMINI_API_KEY']) delete process.env[key];
+      const calls = [];
+      global.fetch = dailyFetch(calls, [validDaily()]);
+      const res = await invokeScene(dailyBody({ lang, checkin: { text } }));
+      assert.strictEqual(res.statusCode, 200, `no provider + risk signal (${text}): ${JSON.stringify(res.body)}`);
+      assert.strictEqual(res.body.dailySession.care, true, 'the fixed welcome text');
+      assert.deepStrictEqual(access.authorized, [{ operation: 'scene', units: 4 }], 'care still passes the paid door');
+      assert.deepStrictEqual(access.settled, ['release'], 'and costs her no quota');
+      assert.strictEqual(calls.length, 0, 'zero provider calls');
+    }
+    configureSceneRoute();
+    const access = recordAccess();
+    for (const key of ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'GEMINI_API_KEY']) delete process.env[key];
+    const calls = [];
+    global.fetch = dailyFetch(calls, [validDaily()]);
+    const plain = await invokeScene(dailyBody());
+    assert.deepStrictEqual([plain.statusCode, plain.body], [503, { error: 'generation_not_configured' }]);
+    assert.deepStrictEqual(access.settled, ['release'], 'no provider: the reserved quota is released');
+    assert.strictEqual(calls.length, 0);
+    // the device's own texts test both languages too: an English risk signal in a Portuguese app
+    const local = localDailyTexts({ lang: 'pt', checkinText: "honestly I can't go on like this" });
+    assert.strictEqual(local.care, true, 'local fallback: an English risk signal in the Portuguese app is care');
+    assert.strictEqual(localDailyTexts({ lang: 'en', checkinText: 'hoje nao aguento mais' }).care, true, 'and the reverse');
+  });
+
   await t.test('daily session: her check-in never reaches a log line', async () => {
     const lines = [];
     const real = { info: console.info, warn: console.warn, error: console.error, log: console.log };
