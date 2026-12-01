@@ -568,14 +568,32 @@ async function main() {
   }).scheduleAffirmationAlarm(slowInput);
   assert.deepStrictEqual([stillSlow.ok, stillSlow.reason], [false, 'affirmation_audio_too_long']);
   assert.strictEqual(slowCalls.length, 2, 'a queda para a fala do aparelho acontece uma vez só');
+  // CX14: o WAV que o nativo recusa na checagem PCM (iOS e Android) também cai, uma vez, para a fala do aparelho.
+  for (const reason of ['invalid_neural_wav', 'neural_wav_too_large']) {
+    slowCalls.length = 0;
+    const refusedWav = await loadService({
+      platform: { OS: 'ios', Version: '26.0' },
+      nativeModule: slowNative(false, reason),
+    }).scheduleAffirmationAlarm(slowInput);
+    assert.deepStrictEqual(
+      { ok: refusedWav.ok, soundSource: refusedWav.soundSource },
+      { ok: true, soundSource: 'local_speech' },
+      `${reason}: o WAV recusado pelo nativo precisa agendar com a fala do aparelho`
+    );
+    assert.deepStrictEqual(
+      slowCalls.map(([called, payload]) => [called, 'audioBase64Wav' in payload]),
+      [['schedule', true], ['schedule', false]],
+      `${reason}: uma tentativa com o WAV e uma, só uma, sem ele`
+    );
+  }
   // Outro motivo não ganha segunda tentativa.
   slowCalls.length = 0;
   const brokenWav = await loadService({
     platform: { OS: 'ios', Version: '26.0' },
-    nativeModule: slowNative(false, 'invalid_neural_wav'),
+    nativeModule: slowNative(false, 'native_operation_failed'),
   }).scheduleAffirmationAlarm(slowInput);
-  assert.deepStrictEqual([brokenWav.ok, brokenWav.reason], [false, 'invalid_neural_wav']);
-  assert.strictEqual(slowCalls.length, 1, 'só a voz longa demais cai para a fala do aparelho');
+  assert.deepStrictEqual([brokenWav.ok, brokenWav.reason], [false, 'native_operation_failed']);
+  assert.strictEqual(slowCalls.length, 1, 'só a voz que não cabe cai para a fala do aparelho');
 
   // Quem ativa (tela) e quem sincroniza (App) passam pela mesma queda e nunca desistem por falta de voz.
   const appSource = fs.readFileSync(path.join(root, 'App.js'), 'utf8').replace(/\r\n/g, '\n');
@@ -653,6 +671,7 @@ async function main() {
     'React', 'Platform', 'useApp', 'useNarration', 'alarmContentForState', 'alarmSyncSignature',
     'prepareNeuralAlarm', 'replaceScheduledAffirmationAlarm', 'scheduleAffirmationAlarm',
     'getAffirmationAlarmCapability', 'cancelAffirmationAlarm', 'DEFAULT_AFFIRMATION_ALARM_ID', 'AppState',
+    'cancelWakeReminders',
     `${contentSync}\nreturn NativeAlarmContentSync;`
   )(
     fakeReact,
@@ -671,7 +690,8 @@ async function main() {
     syncAlarm.getCapability,
     syncAlarm.cancel,
     service.DEFAULT_AFFIRMATION_ALARM_ID,
-    { addEventListener: () => ({ remove() {} }) }
+    { addEventListener: () => ({ remove() {} }) },
+    async () => ({ ok: true })
   );
   const schedulesBeforeSync = deviceCalls.filter(([name]) => name === 'schedule').length;
   NativeAlarmContentSync();
@@ -693,7 +713,7 @@ async function main() {
   // 1.0.3 (Tarefa 12): a atualização única da suíte troca as palavras do MESMO item que o alarme toca. A sincronia
   // prepara o som novo e só então substitui; sem a voz nova da Celeste o som antigo fica (nada de trocar a voz dela
   // pela fala do aparelho). Nunca um cancelAffirmationAlarm, e o alarme continua ligado.
-  async function upgradeSync(voiceOk) {
+  async function upgradeSync(voiceOk, clearReminders = { ok: true }) {
     const ops = [];
     const native = {
       async getCapability() {
@@ -764,6 +784,7 @@ async function main() {
       'React', 'Platform', 'useApp', 'useNarration', 'alarmContentForState', 'alarmSyncSignature',
       'prepareNeuralAlarm', 'replaceScheduledAffirmationAlarm', 'scheduleAffirmationAlarm',
       'getAffirmationAlarmCapability', 'cancelAffirmationAlarm', 'DEFAULT_AFFIRMATION_ALARM_ID', 'AppState',
+      'cancelWakeReminders',
       `${contentSync}\nreturn NativeAlarmContentSync;`
     )(
       react,
@@ -788,7 +809,11 @@ async function main() {
       alarm.getCapability,
       alarm.cancel,
       service.DEFAULT_AFFIRMATION_ALARM_ID,
-      { addEventListener: () => ({ remove() {} }) }
+      { addEventListener: () => ({ remove() {} }) },
+      async () => {
+        ops.push('clear-reminders');
+        return clearReminders;
+      }
     );
     Sync();
     upgradeEffects.forEach((effect) => effect());
@@ -798,7 +823,7 @@ async function main() {
   const upgradedVoice = await upgradeSync(true);
   assert.deepStrictEqual(
     upgradedVoice.ops,
-    ['prepare', 'schedule:wav'],
+    ['clear-reminders', 'prepare', 'schedule:wav'],
     `atualização com voz: prepara o som novo e só então substitui, sem cancelar (ops: ${upgradedVoice.ops})`
   );
   assert.ok(
@@ -813,8 +838,33 @@ async function main() {
   const upgradedNoVoice = await upgradeSync(false);
   assert.deepStrictEqual(
     upgradedNoVoice.ops,
-    ['prepare'],
+    ['clear-reminders', 'prepare'],
     `atualização com a voz falhando: o som antigo fica, nenhum cancelamento nem troca (ops: ${upgradedNoVoice.ops})`
+  );
+  // CX11: o som antigo fica, mas a tela precisa saber que a frase nova não entrou ("Salvar de novo").
+  assert.ok(
+    upgradedNoVoice.patches.some((patch) => patch.alarmSyncError === true),
+    `atualização com a voz falhando: o som antigo fica E o erro de sincronia aparece (patches: ${JSON.stringify(upgradedNoVoice.patches)})`
+  );
+  // CX12: iPhone que passou do iOS < 26 para o 26: os lembretes antigos saem (e isso é confirmado) antes do AlarmKit;
+  // se não saem, nada é agendado (os dois tocariam) e o erro de sincronia aparece.
+  const remindersLeft = await upgradeSync(true, { ok: false, error: 'cancel_failed' });
+  assert.deepStrictEqual(
+    remindersLeft.ops,
+    ['clear-reminders'],
+    `lembretes antigos ainda agendados: o AlarmKit não pode ser agendado junto (ops: ${remindersLeft.ops})`
+  );
+  assert.ok(
+    remindersLeft.patches.some((patch) => patch.alarmSyncError === true) &&
+      !remindersLeft.patches.some((patch) => 'wakeSoundSource' in patch),
+    `lembretes antigos ainda agendados: erro de sincronia, nada trocado (patches: ${JSON.stringify(remindersLeft.patches)})`
+  );
+  // sem o módulo de notificações não existe lembrete antigo: o AlarmKit não pode ficar travado por isso
+  const noNotifications = await upgradeSync(true, { ok: false, error: 'unsupported' });
+  assert.deepStrictEqual(
+    noNotifications.ops,
+    ['clear-reminders', 'prepare', 'schedule:wav'],
+    `sem módulo de notificações: o alarme é agendado (ops: ${noNotifications.ops})`
   );
   assert.ok(
     !upgradedNoVoice.patches.some(

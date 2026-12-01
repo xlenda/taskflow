@@ -309,13 +309,31 @@ function NativeAlarmContentSync() {
   const pendingRef = React.useRef(0);
   const stateRef = React.useRef(state);
   const capabilityAttemptRef = React.useRef(0);
+  const legacyRemindersRef = React.useRef(null);
   const [retryEpoch, setRetryEpoch] = React.useState(0);
   stateRef.current = state;
+  // An iPhone that moved from iOS < 26 to 26 still has the notification reminders of the old wake-up: they go (and
+  // their absence is confirmed) before AlarmKit is scheduled, or both would ring. Once per launch; a failure tries
+  // again on the next attempt.
+  const legacyRemindersCleared = () => {
+    if (!legacyRemindersRef.current) {
+      legacyRemindersRef.current = Promise.resolve()
+        .then(() => cancelWakeReminders())
+        // without the notification module there are no old reminders to ring
+        .then((result) => result?.ok === true || result?.error === 'unsupported', () => false)
+        .then((cleared) => {
+          if (!cleared) legacyRemindersRef.current = null;
+          return cleared;
+        });
+    }
+    return legacyRemindersRef.current;
+  };
 
   React.useEffect(() => {
     if ((Platform.OS !== 'ios' && Platform.OS !== 'android') || !state) return undefined;
     let alive = true;
     const reconcile = async () => {
+      void legacyRemindersCleared();
       const attempt = capabilityAttemptRef.current + 1;
       capabilityAttemptRef.current = attempt;
       const capability = await getAffirmationAlarmCapability().catch(() => null);
@@ -481,11 +499,16 @@ function NativeAlarmContentSync() {
     lastQueuedRef.current = signature;
     pendingRef.current += 1;
 
-    void prepareNeuralAlarm({ preparePersonal, state, desired, narratorId })
+    void legacyRemindersCleared()
+      .then((cleared) => {
+        if (!cleared) throw new Error('legacy_wake_reminders_left');
+        return prepareNeuralAlarm({ preparePersonal, state, desired, narratorId });
+      })
       .then((neuralAudio) => {
         if (latestDesiredRef.current !== signature) return null;
         // The same item, same language, new words (the one-time suite upgrade): without the new Celeste voice her old
-        // sound stays instead of becoming the device speech; the next return to the app tries again.
+        // sound stays instead of becoming the device speech; the screen offers "Save again" and the next return to
+        // the app tries again.
         if (
           !neuralAudio.audioBase64Wav &&
           savedSoundSource === 'neural_wav' &&
@@ -493,6 +516,7 @@ function NativeAlarmContentSync() {
           ritual.wakeAffirmationLang === desired.lang
         ) {
           failedDesiredRef.current = signature;
+          saveMorningRitualPreferences({ alarmSyncError: true });
           return null;
         }
         return replaceScheduledAffirmationAlarm({

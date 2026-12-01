@@ -257,9 +257,19 @@ async function schedule({ time, weekdays, lang = 'pt' }, askPermission) {
       await cancelEachQuietly(client, created);
       return { ok: false, error: 'schedule_failed', permission };
     }
-    // The new reminders exist, so the old ones go one by one. ponytail: an old one
-    // whose cancel fails stays scheduled; turning the reminder off sweeps them all.
+    // The new reminders exist, so the old ones go one by one, then a second look: an old one that refused gets
+    // another try, and one still scheduled after that is a sync error (it would ring at the old time). The new ones
+    // stay; turning the reminder off sweeps them all.
+    const left = async () => {
+      const ids = new Set(await scheduledWakeIdentifiers(client));
+      return previous.filter((identifier) => ids.has(identifier));
+    };
     await cancelEachQuietly(client, previous);
+    const stuck = await left();
+    if (stuck.length) {
+      await cancelEachQuietly(client, stuck);
+      if ((await left()).length) return { ok: false, error: 'cancel_failed', identifiers: created, permission };
+    }
     return { ok: true, identifiers: created, permission };
   } catch (_error) {
     return { ok: false, error: 'schedule_failed', permission };

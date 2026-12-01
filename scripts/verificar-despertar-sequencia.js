@@ -638,7 +638,7 @@ assert.ok(
   'sessão e despertar precisam de telas separadas (rota Session) e sair de uma tela aberta a frio precisa trocá-la pela Home'
 );
 assert.ok(
-  /testID="wake-open-session"[\s\S]{0,520}navigation\.replace\('Session'\)/.test(
+  /testID="wake-open-session"[\s\S]{0,900}navigation\.replace\('Session'\)/.test(
     read('screens/WakeSequenceScreen.js')
   ),
   'o fim do despertar precisa abrir a sessão na tela própria dela (replace)'
@@ -981,7 +981,7 @@ async function verifyWakeReminders() {
   mock = useMock(
     notificationsMock({
       async getAllScheduledNotificationsAsync() {
-        return [scheduledWake('old-wake'), scheduledPlan];
+        return mock.calls.cancelled.includes('old-wake') ? [scheduledPlan] : [scheduledWake('old-wake'), scheduledPlan];
       },
     })
   );
@@ -1007,11 +1007,13 @@ async function verifyWakeReminders() {
   );
   assert.deepStrictEqual(mock.calls.cancelled, ['new-wake-1'], 'falha no meio apagou o lembrete antigo ou deixou o novo');
 
-  // Os novos já existem e cancelar um antigo falha (seg/qua/sex → 08:00, quarta falha): os
-  // novos ficam, os outros antigos saem um a um e o lembrete segue ativo de verdade.
+  // Os novos já existem e cancelar um antigo falha sempre (seg/qua/sex → 08:00, quarta falha): os novos ficam, os
+  // outros antigos saem um a um, a quarta antiga ganha uma segunda tentativa e, ainda agendada depois da releitura,
+  // vira erro de sincronia (ela tocaria no horário velho), nunca sucesso.
   const live = new Set(['old-mon', 'old-wed', 'old-fri']);
   let created = 0;
-  useMock(
+  let wedTries = 0;
+  const stuckWed = (failures) =>
     notificationsMock({
       async getAllScheduledNotificationsAsync() {
         return [...live].map(scheduledWake);
@@ -1022,16 +1024,32 @@ async function verifyWakeReminders() {
         return `new-${created}`;
       },
       async cancelScheduledNotificationAsync(identifier) {
-        if (identifier === 'old-wed') throw new Error('native_failure');
+        if (identifier === 'old-wed') {
+          wedTries += 1;
+          if (wedTries <= failures) throw new Error('native_failure');
+        }
         live.delete(identifier);
       },
-    })
+    });
+  useMock(stuckWed(Infinity));
+  assert.deepStrictEqual(
+    await service.scheduleWakeReminders({ time: '08:00', weekdays: [1, 3, 5], lang: 'pt' }),
+    { ok: false, error: 'cancel_failed', identifiers: ['new-1', 'new-2', 'new-3'], permission: 'granted' },
+    'um lembrete antigo que não sai depois da releitura é erro de sincronia, não sucesso'
   );
+  assert.strictEqual(wedTries, 2, 'o antigo que recusou ganha uma, só uma, segunda tentativa');
+  assert.deepStrictEqual([...live].sort(), ['new-1', 'new-2', 'new-3', 'old-wed'], 'segunda e sexta novas sumiram');
+  // A segunda tentativa resolve: sucesso, sem nenhum lembrete antigo.
+  live.clear();
+  ['old-mon', 'old-wed', 'old-fri'].forEach((id) => live.add(id));
+  created = 0;
+  wedTries = 0;
+  useMock(stuckWed(1));
   assert.deepStrictEqual(
     await service.scheduleWakeReminders({ time: '08:00', weekdays: [1, 3, 5], lang: 'pt' }),
     { ok: true, identifiers: ['new-1', 'new-2', 'new-3'], permission: 'granted' }
   );
-  assert.deepStrictEqual([...live].sort(), ['new-1', 'new-2', 'new-3', 'old-wed'], 'segunda e sexta novas sumiram');
+  assert.deepStrictEqual([...live].sort(), ['new-1', 'new-2', 'new-3'], 'a segunda tentativa tirou a quarta antiga');
 
   // Permissão: pedida só aqui (na ativação); negada não agenda nada.
   mock = useMock(
