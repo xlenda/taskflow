@@ -273,13 +273,13 @@ for (const [label, text, required] of [
   ['privacidade PT', oneLine(privacyPt), [
     'Nos aplicativos de iPhone e Android, esse controle libera a narração neural',
     'Apple App Attest',
-    'um identificador da chave do aparelho, a chave pública e o recibo da Apple, ligados à sessão técnica anônima',
+    'um identificador da chave do aparelho, a chave pública e o recibo da Apple, ligados à sessão técnica pseudônima',
     'Nenhuma imagem é gerada nos aplicativos',
   ]],
   ['privacy EN', oneLine(privacyEn), [
     'In the iPhone and Android apps, that control enables neural narration',
     'Apple App Attest',
-    "an identifier of the device's key, its public key and Apple's receipt, linked to the anonymous technical session",
+    "an identifier of the device's key, its public key and Apple's receipt, linked to the pseudonymous technical session",
     'No images are generated in the apps',
   ]],
   ['constants/legal.js', legalText, [
@@ -299,6 +299,22 @@ for (const [label, text, required] of [
     `${label}: ainda diz que voz e textos da nuvem são só do Android`
   );
 }
+// CX15: a sessão técnica fica ligada a um identificador persistente (e ao App Attest no iPhone): é pseudônima, nunca
+// "anônima", em todo texto público, no app e na ficha das lojas.
+for (const [label, text] of [
+  ['privacidade PT', oneLine(privacyPt)],
+  ['privacy EN', oneLine(privacyEn)],
+  ['constants/legal.js', legalText],
+  ['console-declarations.md', oneLine(read(path.join('store-listing', 'console-declarations.md')))],
+  ['google-play-console-prefill.md', oneLine(read(path.join('store-listing', 'google-play-console-prefill.md')))],
+  ['console-fields.json', read(path.join('store-listing', 'console-fields.json'))],
+]) {
+  const found = /sess[aã]o (?:t[eé]cnica )?an[oô]nima|anonymous (?:technical |safety )?session|anonymous_session|anonymousSafetySession/i.exec(text);
+  assert(!found, `${label}: a sessão técnica é pseudônima, não "${found && found[0]}"`);
+}
+assert(oneLine(privacyPt).includes('uma sessão técnica pseudônima'), 'privacidade PT: a sessão técnica pseudônima não está declarada');
+assert(oneLine(privacyEn).includes('a pseudonymous technical session'), 'privacy EN: the pseudonymous technical session is not declared');
+
 // 1.0.3 (30/11, spec 14): o check-in da sessão diária. Site e app dizem a mesma coisa nos dois idiomas: o texto
 // fica no aparelho; com o consentimento, o último vai pelo servidor à Anthropic (OpenAI de reserva) para escrever a
 // próxima sessão, sem ficar guardado lá; os trechos pessoais da próxima sessão vão à ElevenLabs; sem ele, nada sai.

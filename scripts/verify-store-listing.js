@@ -679,6 +679,23 @@ if (consoleFields) {
   if (declaredDataTypes.some((entry) => /audio|voice|microphone/i.test(String(entry?.type || '')))) {
     fail('Plano Celeste local speech must not be declared as collected Audio Data without contrary AAB evidence');
   }
+
+  // 1.0.3: the daily session sends the check-in, the weekly journey and the last six affirmations to Anthropic/OpenAI
+  // and, right after the check-in, its personal passages to ElevenLabs; the technical session is pseudonymous.
+  const cloudText = consoleFields.googlePlay?.cloudText || {};
+  const dailyText = String(cloudText.dailySessionSentData || '');
+  const dailyVoice = String(consoleFields.googlePlay?.cloudNarration?.dailySessionSentData || '');
+  if (
+    !(cloudText.generates || []).some((item) => /^daily_session/.test(item)) ||
+    !['check_in', 'weekly_journey', 'last_six_affirmations', 'pseudonymous_session'].every((idea) => dailyText.includes(idea)) ||
+    !/anthropic.*openai/.test(String(cloudText.dailySessionProviders || '')) ||
+    !/check_in.*daily_session.*pseudonymous_session/.test(dailyVoice)
+  ) {
+    fail('console-fields: the daily session (check-in, journey, last six affirmations; passages to ElevenLabs) is not declared');
+  }
+  if (/anonymous/i.test(JSON.stringify(consoleFields.googlePlay))) {
+    fail('console-fields: the technical session is pseudonymous, never anonymous');
+  }
 }
 
 const googlePlayPrefill = normalizedText(read('google-play-console-prefill.md'));

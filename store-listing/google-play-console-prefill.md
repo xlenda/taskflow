@@ -37,7 +37,7 @@ montados no aparelho.
 |---|---|---|
 | Comunidade pública | Não aparece | `constants/releaseFeatures.js`, `App.js` e `screens/HomeScreen.js` |
 | Conta, cadastro ou login visível | Não existe | não há fluxo de autenticação para a pessoa; o app funciona localmente |
-| Sessão técnica | Sim, ao enviar uma denúncia ou pedir a voz ou os textos em nuvem | `services/aiContentReports.js` e `services/celesteApiSession.js` criam uma sessão anônima Supabase sem nome, e-mail ou senha; ela autoriza o pedido e aplica os limites de gasto; a exclusão apenas consulta a sessão existente e não cria outra |
+| Sessão técnica | Sim, ao enviar uma denúncia ou pedir a voz ou os textos em nuvem | `services/aiContentReports.js` e `services/celesteApiSession.js` criam uma sessão pseudônima Supabase sem nome, e-mail ou senha; ela autoriza o pedido e aplica os limites de gasto; a exclusão apenas consulta a sessão existente e não cria outra |
 | Anúncios | Não | nenhum SDK de anúncios identificado em `package.json` |
 | Compras ou assinaturas | Não | nenhum SDK de billing nem produto ativo identificado |
 | Despertador Android | Não aparece e não entra no binário | módulo autoligado apenas para Apple; permissões de alarme exato bloqueadas em `app.json` |
@@ -62,7 +62,7 @@ visível do app**, mas o identificador precisa aparecer no formulário Data
 Safety.
 
 Em 31/08/2026, as migrations `001` a `011` foram conferidas e sincronizadas no
-Supabase de produção. O smoke live criou uma sessão anônima, enviou uma denúncia
+Supabase de produção. O smoke live criou uma sessão pseudônima, enviou uma denúncia
 pela RPC e confirmou a gravação; em seguida, a denúncia e o usuário de teste
 foram removidos. As políticas da Comunidade continuam desabilitadas por padrão.
 
@@ -153,7 +153,7 @@ growth`, `Mindfulness`, `Journal`, `Meditation` e `Well-being`.
 - **Does your app allow users to create an account?** **Não**.
 - Não informar URL de exclusão de conta nesta v1.
 - Motivo: não há identidade apresentada à pessoa nem autenticação para uso em
-  outros aparelhos. A sessão anônima existe apenas como autorização técnica da
+  outros aparelhos. A sessão pseudônima existe apenas como autorização técnica da
   denúncia e não pode ser acessada como conta.
 - A pergunta separada sobre **exclusão de dados** no Data Safety continua sendo
   obrigatória; a resposta atual está na seção 4.
@@ -246,9 +246,9 @@ A narração de saída é separada do microfone. Com consentimento adulto e Play
 Integrity confirmado no servidor, o texto que a pessoa pediu para ouvir, o idioma
 e a voz vão ao backend (Vercel), que repassa só o texto e a voz à ElevenLabs;
 esse texto entra em `Other user-generated content` (tabela abaixo). O backend da
-Celeste não grava o texto: o registro de limite guarda só a sessão anônima, o id
+Celeste não grava o texto: o registro de limite guarda só a sessão pseudônima, o id
 do pedido, a operação e, no Android, um HMAC (resumo com chave secreta do
-servidor) do id da sessão anônima, que conta o teto diário da própria pessoa.
+servidor) do id da sessão pseudônima, que conta o teto diário da própria pessoa.
 Depois do consentimento, sem a verificação ou sem internet, `expo-speech` entrega
 o texto ao sintetizador escolhido pelo sistema, com aviso na tela; sem o
 consentimento, só o despertar e a prática do Plano Celeste fazem isso (nas outras
@@ -261,7 +261,7 @@ confirmado no servidor, o desejo, a área, o idioma e as respostas selecionadas
 do questionário (nome, cidade, trabalho, estado civil, por que importa, o que
 atrapalha e outras respostas livres, reduzidas; nomes de filhos, de pessoas
 importantes e da pessoa específica são trocados por "uma pessoa próxima", e
-faixa etária, gênero e sexualidade não vão) seguem com a sessão anônima ao backend (Vercel), que os
+faixa etária, gênero e sexualidade não vão) seguem com a sessão pseudônima ao backend (Vercel), que os
 repassa ao provedor de texto de cena (Anthropic; OpenAI como failover; Gemini só
 se nenhum dos dois estiver configurado) para escrever a Cena-Âncora e as visões
 e afirmações das seis áreas. O backend não grava as respostas nem os textos: o
@@ -273,7 +273,7 @@ A tradução da cena é outro fluxo. Com o mesmo consentimento e Play Integrity
 confirmado no servidor para a operação `translation`, quando a pessoa troca o
 idioma do app, a cena que vai ser traduzida — a escrita pela IA ou, se a IA não a
 reescreveu, a montada no aparelho com as respostas dela — segue com a sessão
-anônima ao backend (Vercel), que a repassa ao Google Gemini: título, intenção,
+pseudônima ao backend (Vercel), que a repassa ao Google Gemini: título, intenção,
 afirmação, história, frase de identidade e passo da ponte para hoje e os rótulos
 das respostas usadas (`services/translateManifestationScene.js`). Antes do envio,
 os nomes guardados de filhos, de pessoas importantes e da pessoa específica são
@@ -297,7 +297,7 @@ O reset no app apaga os registros locais, mas não apaga uma denúncia já envia
 Ele não deve ser apresentado como mecanismo de exclusão dos dados remotos. A
 exclusão deve ser feita pelo Perfil antes de limpar dados ou desinstalar; se o
 vínculo local for perdido, os registros restantes expiram em até 180 dias. A
-sessão técnica anônima pode permanecer para prevenção de abuso.
+sessão técnica pseudônima pode permanecer para prevenção de abuso.
 
 ### Tipos que devem ser selecionados
 

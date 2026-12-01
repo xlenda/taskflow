@@ -61,7 +61,7 @@ não apenas pelo texto desta lista.
 | App de notícias | Não | binário final |
 | App governamental | Não | binário final |
 | Recursos financeiros | Não | binário final |
-| Criação de conta | Não; a sessão anônima de denúncia não é uma conta visível | manter login e Supabase social fora do Android |
+| Criação de conta | Não; a sessão pseudônima de denúncia não é uma conta visível | manter login e Supabase social fora do Android |
 | Exclusão de conta | Não se aplica nesta v1 | a ação no Perfil exclui denúncias, não uma conta ou sessão técnica |
 | Health Apps Declaration | `Stress management, relaxation, mental acuity`; não médico | conferir no AAB e salvar no console |
 | Foreground service | Não na v1 Android | confirmar no AAB que `FOREGROUND_SERVICE` e `FOREGROUND_SERVICE_MEDIA_PLAYBACK` estão ausentes |
@@ -84,11 +84,11 @@ gateway Celeste ao Supabase um UUID pseudônimo, somente a saída gerada escolhi
 linhas ficam por no máximo 180 dias e podem ser excluídas no Perfil enquanto a
 sessão desta instalação existir. O segundo, desde 21/10, é a narração com a voz
 escolhida: depois do consentimento adulto, o texto que a pessoa pediu para
-ouvir, o idioma, a voz e a sessão anônima vão ao backend (Vercel), que confere
+ouvir, o idioma, a voz e a sessão pseudônima vão ao backend (Vercel), que confere
 com o Google a verificação Play Integrity do pedido e repassa somente texto,
 idioma e voz à ElevenLabs. O terceiro, também desde 21/10, são os textos com
 IA: depois do mesmo consentimento, o desejo, a área, o idioma, as respostas
-selecionadas do questionário (inclusive nome e cidade) e a sessão anônima vão
+selecionadas do questionário (inclusive nome e cidade) e a sessão pseudônima vão
 ao backend, que confere a verificação Play Integrity e repassa o pedido reduzido
 ao provedor de texto de cena (Anthropic; OpenAI como failover; Gemini só se
 nenhum dos dois estiver configurado) para escrever a Cena-Âncora e as visões e

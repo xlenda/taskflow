@@ -77,7 +77,7 @@ informar o D-U-N-S diretamente no Play Console.
 - A Anthropic, a OpenAI e o Google Gemini (textos com IA) também atuam somente em nome da Celeste, como prestadores de serviço: `SIM` / `NÃO` / `NÃO SEI`
 - A conta da ElevenLabs está em plano pago (o grátis não permite uso comercial): `SIM` / `NÃO`
 - Prazo máximo das linhas de denúncia: **180 dias**. A retenção da sessão técnica
-  anônima e dos registros próprios do Supabase continua sujeita ao contrato ativo.
+  pseudônima e dos registros próprios do Supabase continua sujeita ao contrato ativo.
 - Exclusão disponível: **Perfil → Excluir denúncias de conteúdo de IA enviadas**,
   enquanto a sessão pseudônima desta instalação existir. O e-mail público presta
   ajuda, mas não garante localizar uma sessão perdida após limpeza/desinstalação.

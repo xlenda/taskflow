@@ -45,14 +45,15 @@
     "containsAds": false,
     "loginRequired": false,
     "hasUserFacingAccounts": false,
-    "anonymousSafetySession": "created_when_submitting_an_ai_content_report_or_requesting_cloud_narration_or_ai_text",
+    "pseudonymousSafetySession": "created_when_submitting_an_ai_content_report_or_requesting_cloud_narration_or_ai_text",
     "hasActivePurchases": false,
     "publicCommunity": false,
     "androidSystemAlarm": false,
     "paidCloudGeneration": "narration_and_ai_text_since_2026-10-21",
     "cloudNarration": {
       "provider": "elevenlabs_via_celeste_backend_on_vercel",
-      "sentData": "text_the_user_asked_to_hear_language_voice_id_and_anonymous_session",
+      "sentData": "text_the_user_asked_to_hear_language_voice_id_and_pseudonymous_session",
+      "dailySessionSentData": "right_after_each_check_in_the_personal_passages_of_the_next_daily_session_recognition_three_affirmations_and_closing_with_language_voice_id_and_pseudonymous_session",
       "requires": [
         "adult_cloud_consent",
         "play_integrity_verified_server_side"
@@ -65,9 +66,13 @@
       "generates": [
         "anchor_scene",
         "visions_for_six_areas",
-        "affirmations_for_six_areas"
+        "affirmations_for_six_areas",
+        "daily_session_recognition_affirmations_and_closing"
       ],
-      "sentData": "desire_area_language_selected_onboarding_answers_including_name_and_city_and_anonymous_session",
+      "sentData": "desire_area_language_selected_onboarding_answers_including_name_and_city_and_pseudonymous_session",
+      "dailySessionSentData": "latest_check_in_up_to_600_characters_minimized_onboarding_answers_desire_scene_title_weekly_journey_theme_and_day_last_six_affirmations_and_pseudonymous_session",
+      "dailySessionProviders": "anthropic_with_openai_failover_never_gemini",
+      "checkInStoredOnServer": false,
       "requires": [
         "adult_cloud_consent",
         "play_integrity_verified_server_side"
@@ -107,7 +112,7 @@
       "deletionRequestPath": "profile_delete_submitted_ai_content_reports_while_installation_session_exists",
       "reportRetentionDays": 180,
       "reportDeletionScope": "all_ai_content_report_rows_for_current_pseudonymous_reporter_id",
-      "anonymousSafetySessionDeletedWithReports": false,
+      "pseudonymousSafetySessionDeletedWithReports": false,
       "lostSessionHandling": "remaining_report_rows_expire_within_180_days",
       "encryptedInTransit": "yes_after_final_aab_https_confirmation",
       "shared": "no_only_if_owner_confirms_service_provider_role_of_supabase_vercel_elevenlabs_text_providers_and_google",

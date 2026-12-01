@@ -100,7 +100,7 @@
             <div class="processor-list" aria-label="Services and purposes">
               <div class="processor">
                 <strong>Supabase</strong>
-                Creates and maintains an anonymous technical session to authorize optional calls
+                Creates and maintains a pseudonymous technical session to authorize optional calls
                 and enforce limits. It is not a personal sign-in in this release. It also keeps
                 submitted AI-content reports in a restricted moderation queue.
               </div>
@@ -143,7 +143,7 @@
                 In the iPhone app only, confirms to the backend that a narration or AI-text request
                 came from the official Celeste app on a genuine Apple device, to prevent abuse. For
                 this, the backend stores an identifier of the device's key, its public key and Apple's
-                receipt, linked to the anonymous technical session.
+                receipt, linked to the pseudonymous technical session.
               </div>
             </div>
             <p>
@@ -166,7 +166,7 @@
               AI-written texts in the apps). After adult consent, each tap to listen
               sends to Celeste's backend, hosted on Vercel, the text the person asked to hear
               (an affirmation, vision, story or Anchor Scene), its
-              language, the selected voice identifier and the anonymous technical session, which
+              language, the selected voice identifier and the pseudonymous technical session, which
               authorizes the request and enforces usage limits. The backend passes only the text
               and voice to ElevenLabs, which acts as a processor to create the audio. Because that
               text is what appears on screen, it may repeat personal details the person wrote.
@@ -180,12 +180,12 @@
               certifies once, and each request carries that key's signature; the backend creates the
               voice only when it confirms the official Celeste app on a genuine Apple device and, for
               this check, stores an identifier of the device's key, its public key and Apple's
-              receipt, linked to the anonymous technical session. The result does not tell Celeste
+              receipt, linked to the pseudonymous technical session. The result does not tell Celeste
               who the person is. After consent, without that confirmation or a connection, the
               device's own voice plays instead, with a notice. Without consent, nothing goes to the
               cloud: the narration does not play and the screen offers the text to read; the wake-up
               and the Celeste Plan practice read with the device's own voice. The returned audio
-              follows the rules in section 4; the anonymous technical session may remain for abuse
+              follows the rules in section 4; the pseudonymous technical session may remain for abuse
               prevention and is not a personal account; provider retention follows the notice in
               section 5.
             </p>
@@ -195,7 +195,7 @@
               AI write the Anchor Scene and the visions and affirmations for the six areas. After it, the app sends
               to Celeste's backend, hosted on Vercel, the desire, its chosen area, the language and the
               selected onboarding answers (such as name, city, work, relationship, why it matters and
-              what gets in the way), minimized as described above, together with the anonymous
+              what gets in the way), minimized as described above, together with the pseudonymous
               technical session, which authorizes the request and enforces usage limits. The backend
               passes that minimized request to the same scene-text providers as the website:
               Anthropic, with OpenAI as failover, and Google Gemini only if neither is configured.
@@ -215,7 +215,7 @@
               device (Google Play Integrity, on Android) or the Celeste app on a genuine Apple device
               (App Attest, on iPhone). Without consent, that confirmation or a connection, or if the service
               fails, the texts are assembled on the device from the answers, without AI. The returned
-              texts are stored on the device like the other content in section 2; the anonymous
+              texts are stored on the device like the other content in section 2; the pseudonymous
               technical session may remain for abuse prevention and is not a personal account;
               provider retention follows the notice in section 5. Every screen that shows these texts
               in full offers <strong>Report this AI content</strong>.
@@ -226,7 +226,7 @@
               check-in. The check-in text is stored on the device, keeping at most the 30 most recent,
               and is not stored on Celeste's server. With the same adult consent that enables AI-written
               texts, the latest check-in (up to 600 characters) goes through Celeste's backend, with the
-              anonymous technical session and the same abuse protections as the other AI-written texts,
+              pseudonymous technical session and the same abuse protections as the other AI-written texts,
               to Anthropic, with OpenAI as failover, to write the next session, together with the
               onboarding answers minimized as described above, the desire and the scene title, the
               theme and day of the weekly journey, and the last six affirmations used. The backend does
@@ -257,7 +257,7 @@
             <p>
               To remove them sooner, use <strong>Delete submitted AI-content reports</strong> in
               Profile. This deletes rows linked to the current pseudonymous identifier, but the
-              anonymous technical session may remain for abuse prevention; it is not a personal account.
+              pseudonymous technical session may remain for abuse prevention; it is not a personal account.
             </p>
           </section>
 
