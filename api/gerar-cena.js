@@ -69,10 +69,11 @@ const SCENE_RETRY_MAX_OUTPUT_TOKENS = 8_192 - PROVIDER_THINKING_ALLOWANCE;
 const JOURNEY_SUITE_PROVIDER_MAX_OUTPUT_TOKENS = 12_288 - PROVIDER_THINKING_ALLOWANCE;
 const JOURNEY_SUITE_RETRY_MAX_OUTPUT_TOKENS = 16_384 - PROVIDER_THINKING_ALLOWANCE;
 const PROVIDER_MAX_OUTPUT_TOKENS = JOURNEY_SUITE_RETRY_MAX_OUTPUT_TOKENS;
-// 1.0.3 daily session (spec 7): same door and quota as the scene (scene, 4 units); the answer asked for is at most
-// 2,048 tokens, thinking included, and its truncation retry stays there too.
+// 1.0.3 daily session (spec 7): same door and quota as the scene (scene, 4 units). Measured in production on 01/12:
+// 2,048 tokens (thinking included) was cut twice by the adaptive thinking -> 4,096, with the "low" effort the
+// provider module gives this operation; its truncation retry stays at the same budget.
 const DAILY_SESSION_VERSION = celestePrompts.DAILY_SESSION_PROMPT_VERSION;
-const DAILY_SESSION_MAX_OUTPUT_TOKENS = 2_048 - PROVIDER_THINKING_ALLOWANCE;
+const DAILY_SESSION_MAX_OUTPUT_TOKENS = 4_096 - PROVIDER_THINKING_ALLOWANCE;
 // answer + one truncation retry + one quality repair, per part
 const PROVIDER_PART_CALLS = 3;
 const JOURNEY_CATEGORIES = ['Love', 'Wealth', 'Career', 'Health', 'Confidence', 'Peace'];

@@ -29,7 +29,14 @@ const THINKING_ALLOWANCE_TOKENS = 1_536;
 const MAX_OUTPUT_TOKENS = 16_384 - THINKING_ALLOWANCE_TOKENS;
 // Per-operation effort knob, never a model change: CELESTE_SUITE_TEXT_EFFORT lets the 6+6 suite think less (or more)
 // than the scene. Unset or invalid = the provider's effort (ANTHROPIC_TEXT_EFFORT / OPENAI_TEXT_REASONING_EFFORT).
-const OPERATION_EFFORT_ENV = Object.freeze({ journey_suite: 'CELESTE_SUITE_TEXT_EFFORT' });
+const OPERATION_EFFORT_ENV = Object.freeze({
+  journey_suite: 'CELESTE_SUITE_TEXT_EFFORT',
+  daily_session: 'CELESTE_DAILY_TEXT_EFFORT',
+});
+// The daily session is three short texts: measured in production on 01/12/2026 with the provider effort "high", the
+// adaptive thinking alone ate the 2,048-token answer twice (stopReason max_tokens) and every session fell back to the
+// device. Unless CELESTE_DAILY_TEXT_EFFORT says otherwise, it thinks "low".
+const OPERATION_DEFAULT_EFFORT = Object.freeze({ daily_session: 'low' });
 // A session sends 2 calls by default; a caller may allow 3 (answer, truncation retry, quality repair).
 const DEFAULT_PROVIDER_CALLS = 2;
 const MAX_PROVIDER_CALLS = 3;
@@ -84,7 +91,8 @@ function configuredEffort(provider, env = process.env) {
 function operationEffort(operation, providerEffort, env = process.env) {
   const envName = OPERATION_EFFORT_ENV[operation];
   const configured = envName ? cleanText(env[envName], 20).toLowerCase() : '';
-  return EFFORTS.has(configured) ? configured : providerEffort;
+  if (EFFORTS.has(configured)) return configured;
+  return OPERATION_DEFAULT_EFFORT[operation] || providerEffort;
 }
 
 function providerConfig(provider, env = process.env) {

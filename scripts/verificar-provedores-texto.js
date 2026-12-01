@@ -1509,7 +1509,7 @@ test('Celeste text providers are bounded, structured, and fail over only when sa
     return access;
   };
 
-  await t.test('daily session: one call inside the contract, 2,048 tokens, quota scene x4, her check-in only as data', async () => {
+  await t.test('daily session: one call inside the contract, 4,096 tokens, effort low, quota scene x4, her check-in only as data', async () => {
     configureSceneRoute();
     const access = recordAccess();
     const calls = [];
@@ -1522,7 +1522,8 @@ test('Celeste text providers are bounded, structured, and fail over only when sa
     assert.deepStrictEqual(access.authorized, [{ operation: 'scene', units: 4 }], 'the scene\'s door, operation scene, 4 units');
     assert.deepStrictEqual(access.settled, ['commit']);
     const sent = calls[0].body;
-    assert.strictEqual(sent.max_tokens, 2_048, 'the answer asked for is at most 2,048 tokens');
+    assert.strictEqual(sent.max_tokens, 4_096, 'the answer asked for is at most 4,096 tokens (2,048 was cut in production)');
+    assert.strictEqual(sent.output_config.effort, 'low', 'the daily session thinks low unless CELESTE_DAILY_TEXT_EFFORT says otherwise');
     assert.deepStrictEqual(Object.keys(sent.output_config.format.schema.properties).sort(), ['affirmations', 'care', 'closing', 'recognition']);
     const system = sent.system[0].text;
     assert.match(system, /^You write the personal texts of one Celeste daily session/);
