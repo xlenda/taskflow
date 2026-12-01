@@ -68,6 +68,22 @@ async function openWithState(
   const page = await openWithState(browser, seedState(false), '/oferta', { width: 320, height: 480 }, errors);
   const selector = '[aria-label="Entrar no Celeste"]';
   await page.waitForSelector(selector, { visible: true, timeout: 30000 });
+  // The cookie notice enters after the first paint and the screen then moves its content above it (the same rule the
+  // questionnaire follows). Measuring on the first frame raced that layout in production (slower than a local run):
+  // wait up to 8 s for the CTA to be the element under its own centre, then measure and judge as before.
+  await page
+    .waitForFunction(
+      (sel) => {
+        const button = document.querySelector(sel);
+        if (!button) return false;
+        const rect = button.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        return !!hit && button.contains(hit);
+      },
+      { timeout: 8000 },
+      selector
+    )
+    .catch(() => {});
 
   const cta = await page.$eval(selector, (button) => {
     const rect = button.getBoundingClientRect();
@@ -82,6 +98,9 @@ async function openWithState(
       viewportWidth: window.innerWidth,
       viewportHeight: window.visualViewport ? window.visualViewport.height : window.innerHeight,
       clickable: !!hit && button.contains(hit),
+      coveredBy: hit && !button.contains(hit)
+        ? `${hit.tagName.toLowerCase()}${hit.getAttribute('data-testid') ? `[data-testid=${hit.getAttribute('data-testid')}]` : ''}${hit.getAttribute('role') ? `[role=${hit.getAttribute('role')}]` : ''}`
+        : null,
     };
   });
 
